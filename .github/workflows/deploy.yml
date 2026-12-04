@@ -1,4 +1,4 @@
-name: Deploy DM Agentic to VPS
+name: Deploy DM Agentic to Hostinger VPS
 
 on:
   push:
@@ -10,51 +10,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Install OpenSSH client
-        run: sudo apt-get update && sudo apt-get install -y openssh-client
-
-      - name: Configure SSH
-        env:
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-
-      - name: Deploy files
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-        run: |
-          tar czf deploy.tar.gz Dockerfile Caddyfile docker-compose.yml requirements.txt agentic_gateway_starter.py
-          scp -i ~/.ssh/deploy_key deploy.tar.gz "$VPS_USER@$VPS_HOST:/tmp/dm-agentic.tar.gz"
-          ssh -i ~/.ssh/deploy_key "$VPS_USER@$VPS_HOST" 'sudo mkdir -p /opt/dm-agentic && sudo tar xzf /tmp/dm-agentic.tar.gz -C /opt/dm-agentic && sudo rm -f /tmp/dm-agentic.tar.gz'
-
-      - name: Configure and start
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          DOMAIN: ${{ secrets.DOMAIN }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          WALLET_USDC_BASE: ${{ secrets.WALLET_USDC_BASE }}
-          WALLET_USDC_SOLANA: ${{ secrets.WALLET_USDC_SOLANA }}
-          LEMON_SQUEEZY_WEBHOOK_SECRET: ${{ secrets.LEMON_SQUEEZY_WEBHOOK_SECRET }}
-        run: |
-          ssh -i ~/.ssh/deploy_key "$VPS_USER@$VPS_HOST" "cat > /tmp/dm-agentic.env <<'EOF'
-          DOMAIN=${DOMAIN:-localhost}
-          GEMINI_API_KEY=${GEMINI_API_KEY}
-          WALLET_USDC_BASE=${WALLET_USDC_BASE}
-          WALLET_USDC_SOLANA=${WALLET_USDC_SOLANA}
-          LEMON_SQUEEZY_WEBHOOK_SECRET=${LEMON_SQUEEZY_WEBHOOK_SECRET}
-          EOF
-          sudo mv /tmp/dm-agentic.env /opt/dm-agentic/.env
-          sudo chmod 600 /opt/dm-agentic/.env
-          cd /opt/dm-agentic
-          sudo docker compose up -d --build
-          sudo docker compose ps"
+      - name: Deploy to Hostinger VPS
+        uses: hostinger/deploy-action@v1
+        with:
+          api-key: ${{ secrets.HOSTINGER_API_KEY }}
+          virtual-machine: ${{ vars.HOSTINGER_VM_ID }}
+          project-name: dm-agentic
+          personal-token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          docker-compose-path: docker-compose.yml
+          environment-variables: |
+            DOMAIN=agentic.dmglobal.tech
+            GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+            WALLET_USDC_BASE=${{ secrets.WALLET_USDC_BASE }}
+            WALLET_USDC_SOLANA=${{ secrets.WALLET_USDC_SOLANA }}
+            LEMON_SQUEEZY_WEBHOOK_SECRET=${{ secrets.LEMON_SQUEEZY_WEBHOOK_SECRET }}
