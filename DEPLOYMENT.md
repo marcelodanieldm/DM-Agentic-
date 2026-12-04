@@ -1,23 +1,29 @@
 # Deployment
 
-The application is deployed through GitHub Actions to a Linux VPS.
+DM Agentic is published behind the Traefik instance already running on VPS `2199232`. The app does not bind ports 80 or 443.
+
+Public domain: `agentic.dmglobal.tech`.
 
 ## Required GitHub secrets
 
-- `VPS_HOST`: VPS IP address or hostname.
-- `VPS_USER`: SSH user with Docker and sudo access.
+- `VPS_HOST`: `179.236.84.75`
+- `VPS_USER`: `root`
 - `VPS_SSH_KEY`: private deployment key in OpenSSH format.
-- `VPS_KNOWN_HOSTS`: output of `ssh-keyscan -H <VPS_HOST>`.
-- `DOMAIN`: public domain (for example `api.example.ai`) or `localhost`.
-- `GEMINI_API_KEY`: Google AI Studio key.
-- `WALLET_USDC_BASE`: public Base USDC wallet address.
-- `WALLET_USDC_SOLANA`: public Solana USDC wallet address.
-- `LEMON_SQUEEZY_WEBHOOK_SECRET`: Lemon Squeezy signing secret.
+- `VPS_KNOWN_HOSTS`: output of `ssh-keyscan -H 179.236.84.75`.
+- `DOMAIN`: `agentic.dmglobal.tech`
+- `TRAEFIK_NETWORK`: Docker network attached to the running Traefik container. Default: `traefik`.
+- `TRAEFIK_ENTRYPOINT`: Traefik HTTPS entrypoint. Default: `websecure`.
+- `TRAEFIK_CERTRESOLVER`: Traefik certificate resolver. Default: `letsencrypt`.
+- `GEMINI_API_KEY`
+- `WALLET_USDC_BASE`
+- `WALLET_USDC_SOLANA`
+- `LEMON_SQUEEZY_WEBHOOK_SECRET`
 
-## VPS prerequisites
+Confirm the Traefik network before the first deploy:
 
-- Ubuntu/Debian.
-- Docker Engine and Docker Compose plugin.
-- TCP ports 80 and 443 open.
-- DNS A/AAAA records for `DOMAIN` pointing to the VPS.
-- A dedicated unprivileged SSH deployment account.
+```bash
+docker ps --filter name=traefik --format '{{.Names}}'
+docker inspect "$(docker ps -qf name=traefik | head -n 1)" --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{"\n"}}{{end}}'
+```
+
+Use that network name as `TRAEFIK_NETWORK`.

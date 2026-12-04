@@ -3,26 +3,20 @@ services:
     build:
       context: .
     restart: unless-stopped
-    expose:
-      - "8000"
     env_file:
       - .env
+    networks:
+      - edge
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:-traefik}
+      - traefik.http.routers.dm-agentic.rule=Host(`${DOMAIN:-agentic.dmglobal.tech}`)
+      - traefik.http.routers.dm-agentic.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.dm-agentic.tls=true
+      - traefik.http.routers.dm-agentic.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.dm-agentic.loadbalancer.server.port=8000
 
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on:
-      - app
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
-    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN:-localhost}", "--to", "app:8000"]
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
-
-volumes:
-  caddy_data:
-  caddy_config:
+networks:
+  edge:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik}
