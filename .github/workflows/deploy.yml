@@ -16,15 +16,11 @@ jobs:
         uses: hostinger/deploy-on-vps@v2
         with:
           api-key: ${{ secrets.HOSTINGER_API_KEY }}
-          virtual-machine: ${{ vars.HOSTINGER_VM_ID }}
+          virtual-machine: "2199232"
           project-name: dm-agentic
-          personal-token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
           docker-compose-path: docker-compose.yml
           environment-variables: |
             DOMAIN=agentic.dmglobal.tech
-            TRAEFIK_NETWORK=${{ vars.TRAEFIK_NETWORK }}
-            TRAEFIK_ENTRYPOINT=${{ vars.TRAEFIK_ENTRYPOINT }}
-            TRAEFIK_CERTRESOLVER=${{ vars.TRAEFIK_CERTRESOLVER }}
             GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
             WALLET_USDC_BASE=${{ secrets.WALLET_USDC_BASE }}
             WALLET_USDC_SOLANA=${{ secrets.WALLET_USDC_SOLANA }}
