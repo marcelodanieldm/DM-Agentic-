@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     dolarapi_mx_base_url: str = "https://mx.dolarapi.com"
     binance_spot_base_url: str = "https://data-api.binance.vision"
     lemon_squeezy_webhook_secret: SecretStr = SecretStr("")
+    crossmint_webhook_secret: SecretStr = SecretStr("")
 
 
 @lru_cache

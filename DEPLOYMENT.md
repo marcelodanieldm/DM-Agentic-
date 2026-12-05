@@ -18,6 +18,7 @@ Public domain: `agentic.dmglobal.tech`.
 - `WALLET_USDC_BASE`
 - `WALLET_USDC_SOLANA`
 - `LEMON_SQUEEZY_WEBHOOK_SECRET`
+- `CROSSMINT_WEBHOOK_SECRET`
 
 Traefik on this VPS runs with host networking, so it is not attached to any Docker network: it reaches the app through the container's address on `TRAEFIK_NETWORK`. Confirm that network exists before deploying:
 
@@ -37,8 +38,7 @@ FORWARDED_ALLOW_IPS='*' uvicorn src.gateway:create_app --factory --host 0.0.0.0 
 
 `agentic_gateway_starter.py` is no longer deployed. Forwarded headers are trusted because the container publishes no ports and is reachable only through Traefik; the rate limiter needs them to see the real client IP.
 
-Settings are read from environment variables (see `specs/00-core-gateway.spec.md`, section 3.1). If `GEMINI_API_KEY` is empty, `/v1/audit-llm` (except its local PII check) and `/v1/tourism/china-adapt` answer `503` without charging; if `LEMON_SQUEEZY_WEBHOOK_SECRET` is empty, `/webhooks/payment` answers `503`.
-
+Settings are read from environment variables (see `specs/00-core-gateway.spec.md`, section 3.1). If `GEMINI_API_KEY` is empty, `/v1/audit-llm` (except its local PII check) and `/v1/tourism/china-adapt` answer `503` without charging; if `LEMON_SQUEEZY_WEBHOOK_SECRET` is empty, the Lemon Squeezy webhook answers `503`; if `CROSSMINT_WEBHOOK_SECRET` is empty, the Crossmint webhook answers `503`.
 `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite` and `deploy.yml` does not override it. Google retires models by name: when that happens the two Gemini routes answer `503` until `GEMINI_MODEL` is changed. List the models your key can use with:
 
 ```bash
@@ -66,6 +66,14 @@ The buyer's API key is the license key that Lemon Squeezy issues and shows on th
 4. Buy the product in test mode and call a paid route with `X-API-Key: <license key>`. A test purchase grants real credits.
 
 Refunds and disabled licenses do not revoke credits, and each purchase creates a separate key instead of topping up an existing one.
+
+## Receiving Crossmint purchases
+
+Crossmint signs its webhooks with Svix. The gateway verifies the `svix-signature` header on `POST /webhooks/payment` and answers `503` until the secret is set.
+
+1. In the Crossmint console (Integrate > Webhooks), create an endpoint pointing to `https://agentic.dmglobal.tech/webhooks/payment`.
+2. Copy its signing secret (it starts with `whsec_`) and store it as the `CROSSMINT_WEBHOOK_SECRET` repository secret. Redeploy.
+3. Today a verified Crossmint event is acknowledged with `200` but no API key is issued yet. Crediting needs a sample `payment` event payload, which is still pending.
 
 The SQLite database is kept in the named volume `agentic-data`, mounted at `/data`; `docker-compose.yml` sets `DATABASE_PATH=/data/agentic_gateway.db`. The prepaid API keys and the record of already-used payment proofs survive a redeploy as long as the volume is not removed (`docker compose down -v` or deleting the project's volumes erases them). Back it up with:
 

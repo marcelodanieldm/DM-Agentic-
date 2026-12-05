@@ -1,16 +1,19 @@
-"""Webhook de pagos fiat de Lemon Squeezy (specs/05-fiat-webhook.spec.md).
+"""Webhook de pagos fiat (specs/05-fiat-webhook.spec.md).
 
-Pertenece a la capa de cobro del Core Gateway: da de alta API keys con créditos.
-La API key es la license key que Lemon Squeezy emite y entrega al comprador.
+Pertenece a la capa de cobro del Core Gateway. Recibe Lemon Squeezy (firma HMAC en
+`X-Signature`, da de alta API keys) y Crossmint (firma Svix; por ahora solo verifica y acusa recibo).
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import hmac
 import json
 import logging
 import re
+import time
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -28,6 +31,11 @@ LICENSE_KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{20,128}")
 DEFAULT_CLIENT = "Fiat_Customer"
 MAX_CLIENT_LENGTH = 254
 DELIVERY_NOTE = "La API key es la license key que Lemon Squeezy entrega al comprador."
+SVIX_ID_HEADER = "svix-id"
+SVIX_TIMESTAMP_HEADER = "svix-timestamp"
+SVIX_SIGNATURE_HEADER = "svix-signature"
+SVIX_SECRET_PREFIX = "whsec_"
+SVIX_TOLERANCE_SECONDS = 300
 
 logger = logging.getLogger("dm_agentic.webhooks")
 
@@ -39,6 +47,24 @@ def _is_signature_valid(secret: str, body: bytes, signature: str) -> bool:
     return hmac.compare_digest(expected.encode("utf-8"), signature.strip().lower().encode("utf-8"))
 
 
+def _is_svix_signature_valid(secret: str, msg_id: str, timestamp: str, body: bytes, header: str) -> bool:
+    try:
+        key = base64.b64decode(secret.removeprefix(SVIX_SECRET_PREFIX), validate=True)
+        sent_at = int(timestamp)
+    except (binascii.Error, ValueError):
+        return False
+    if abs(time.time() - sent_at) > SVIX_TOLERANCE_SECONDS:
+        return False
+
+    signed = f"{msg_id}.{timestamp}.".encode("utf-8") + body
+    expected = base64.b64encode(hmac.new(key, signed, hashlib.sha256).digest()).decode("ascii")
+    for candidate in header.split():
+        version, _, signature = candidate.partition(",")
+        if version == "v1" and hmac.compare_digest(signature.encode("ascii", "replace"), expected.encode("ascii")):
+            return True
+    return False
+
+
 def _mapping(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
@@ -47,14 +73,40 @@ def _text(value: Any) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+async def _crossmint_event(request: Request, body: bytes) -> FiatWebhookResponse:
+    secret: str = request.app.state.settings.crossmint_webhook_secret.get_secret_value()
+    if not secret:
+        raise GatewayError(503, "webhook_not_configured")
+
+    msg_id = request.headers.get(SVIX_ID_HEADER, "")
+    timestamp = request.headers.get(SVIX_TIMESTAMP_HEADER, "")
+    header = request.headers.get(SVIX_SIGNATURE_HEADER, "")
+    if not msg_id or not _is_svix_signature_valid(secret, msg_id, timestamp, body, header):
+        raise GatewayError(401, "invalid_signature")
+
+    try:
+        payload = json.loads(body)
+    except ValueError as exc:
+        raise GatewayError(400, "invalid_payload") from exc
+    if not isinstance(payload, dict):
+        raise GatewayError(400, "invalid_payload")
+
+    event = _text(payload.get("type"))
+    logger.info("request_id=%s webhook crossmint recibido event=%s", request.state.request_id, event)
+    return FiatWebhookResponse(recibido=True, procesado=False, event=event)
+
+
 @router.post(ROUTE, response_model=FiatWebhookResponse, include_in_schema=False)
 @router.post(ALIAS_ROUTE, response_model=FiatWebhookResponse, include_in_schema=False)
-async def lemon_squeezy_webhook(request: Request) -> FiatWebhookResponse:
+async def payment_webhook(request: Request) -> FiatWebhookResponse:
+    body = await request.body()
+    if request.headers.get(SVIX_SIGNATURE_HEADER) is not None:
+        return await _crossmint_event(request, body)
+
     secret: str = request.app.state.settings.lemon_squeezy_webhook_secret.get_secret_value()
     if not secret:
         raise GatewayError(503, "webhook_not_configured")
 
-    body = await request.body()
     if not _is_signature_valid(secret, body, request.headers.get("X-Signature", "")):
         raise GatewayError(401, "invalid_signature")
 

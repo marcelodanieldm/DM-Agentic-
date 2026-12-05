@@ -29,7 +29,7 @@
 | Método y ruta | `POST /webhooks/payment`. Alias equivalente: `POST /webhooks/lemonsqueezy` (mismo handler, para configurar el webhook con ese nombre en Lemon Squeezy o Crossmint). |
 | Precio / créditos | No aplica: no es una ruta monetizada ni usa `verify_payment_or_credits`. |
 | Herramienta MCP | Ninguna. No aparece en `/mcp/tools`, `llms.txt` ni `openapi.json`. |
-| Autenticación | Header `X-Signature`: HMAC-SHA256 en hexadecimal del cuerpo crudo, con clave `LEMON_SQUEEZY_WEBHOOK_SECRET`. |
+| Autenticación | Dos esquemas, elegidos por el header presente. Sin `svix-signature`: header `X-Signature` (Lemon Squeezy), HMAC-SHA256 en hexadecimal del cuerpo crudo con `LEMON_SQUEEZY_WEBHOOK_SECRET`. Con `svix-signature` (Crossmint): ver sección 4.6. |
 | Rate-limit | No se aplica. |
 
 ## 3. Contrato de Datos (Pydantic v2)
@@ -104,6 +104,19 @@ Ni la license key ni el email del cliente se escriben en los logs ni en la respu
 - **Créditos fijos.** No se lee el producto ni el importe.
 - **Modo de prueba.** Una compra de prueba hecha por el dueño de la tienda otorga créditos reales.
 
+### 4.6 Crossmint (firma Svix)
+
+Se usa cuando el request trae el header `svix-signature`. El handler de Lemon Squeezy no se ejecuta.
+
+1. Si `CROSSMINT_WEBHOOK_SECRET` está vacío → `503 webhook_not_configured`.
+2. Leer `svix-id`, `svix-timestamp` y `svix-signature`. Si falta alguno → `401 invalid_signature`.
+3. `svix-timestamp` debe ser entero y estar a no más de 300 s de la hora del servidor (en ambos sentidos). Si no → `401`.
+4. Calcular `HMAC-SHA256(clave, "{svix-id}.{svix-timestamp}." + cuerpo_crudo)`, con `clave` = base64 decodificado de `CROSSMINT_WEBHOOK_SECRET` sin el prefijo `whsec_`. Comparar en tiempo constante con cada `v1,<base64>` de `svix-signature` (separadas por espacios; basta una coincidencia). Si ninguna coincide → `401`.
+5. Cuerpo JSON objeto, si no → `400 invalid_payload`.
+6. Responder `200` con `procesado: false` y `event` = campo `type`. **No da de alta API keys todavía**: el mapeo de créditos depende del payload real del evento de pago de Crossmint, que está pendiente de confirmar. Crossmint reintenta si no recibe 2xx en 15 s.
+
+Limitación abierta: hasta completar el paso 6, un pago confirmado en Crossmint no genera créditos automáticamente.
+
 ## 5. Matriz de Errores HTTP
 
 | HTTP | `error` | Cuándo |
@@ -113,7 +126,7 @@ Ni la license key ni el email del cliente se escriben en los logs ni en la respu
 | `402` | — | Nunca. |
 | `422` | — | Nunca: el cuerpo no se valida con un modelo. |
 | `429` | — | Nunca: sin rate-limit. |
-| `503` | `webhook_not_configured` | `LEMON_SQUEEZY_WEBHOOK_SECRET` vacío. |
+| `503` | `webhook_not_configured` | `LEMON_SQUEEZY_WEBHOOK_SECRET` vacío (firma Lemon Squeezy) o `CROSSMINT_WEBHOOK_SECRET` vacío (firma Svix). |
 
 Los errores usan `ErrorResponse` de la spec 00.
 
