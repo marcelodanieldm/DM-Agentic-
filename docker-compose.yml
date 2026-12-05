@@ -13,7 +13,7 @@ services:
       - edge
     labels:
       - traefik.enable=true
-      - traefik.docker.network=${TRAEFIK_NETWORK:-traefik}
+      - traefik.docker.network=${TRAEFIK_NETWORK:-traefik-proxy}
       - traefik.http.routers.dm-agentic.rule=Host(`${DOMAIN:-agentic.dmglobal.tech}`)
       - traefik.http.routers.dm-agentic.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
       - traefik.http.routers.dm-agentic.tls=true
@@ -23,7 +23,7 @@ services:
 networks:
   edge:
     external: true
-    name: ${TRAEFIK_NETWORK:-traefik}
+    name: ${TRAEFIK_NETWORK:-traefik-proxy}
 
 volumes:
   agentic-data:

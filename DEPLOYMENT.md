@@ -11,7 +11,7 @@ Public domain: `agentic.dmglobal.tech`.
 - `VPS_SSH_KEY`: private deployment key in OpenSSH format.
 - `VPS_KNOWN_HOSTS`: output of `ssh-keyscan -H 179.236.84.75`.
 - `DOMAIN`: `agentic.dmglobal.tech`
-- `TRAEFIK_NETWORK`: Docker network attached to the running Traefik container. Default: `traefik`.
+- `TRAEFIK_NETWORK`: existing Docker network the app joins. It is declared as external, so the deploy fails without creating a container if it does not exist. Default: `traefik-proxy`.
 - `TRAEFIK_ENTRYPOINT`: Traefik HTTPS entrypoint. Default: `websecure`.
 - `TRAEFIK_CERTRESOLVER`: Traefik certificate resolver. Default: `letsencrypt`.
 - `GEMINI_API_KEY`
@@ -19,14 +19,13 @@ Public domain: `agentic.dmglobal.tech`.
 - `WALLET_USDC_SOLANA`
 - `LEMON_SQUEEZY_WEBHOOK_SECRET`
 
-Confirm the Traefik network before the first deploy:
+Traefik on this VPS runs with host networking, so it is not attached to any Docker network: it reaches the app through the container's address on `TRAEFIK_NETWORK`. Confirm that network exists before deploying:
 
 ```bash
-docker ps --filter name=traefik --format '{{.Names}}'
-docker inspect "$(docker ps -qf name=traefik | head -n 1)" --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{"\n"}}{{end}}'
+docker network ls --format '{{.Name}}'
 ```
 
-Use that network name as `TRAEFIK_NETWORK`.
+If `traefik-proxy` is not listed, set `TRAEFIK_NETWORK` to a network that is.
 
 ## What the image runs
 
