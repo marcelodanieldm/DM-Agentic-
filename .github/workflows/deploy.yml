@@ -22,6 +22,6 @@ jobs:
           environment-variables: |
             DOMAIN=agentic.dmglobal.tech
             GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
-            WALLET_USDC_BASE=${{ secrets.WALLET_USDC_BASE }}
-            WALLET_USDC_SOLANA=${{ secrets.WALLET_USDC_SOLANA }}
+            WALLET_USDC_BASE=0x747d05d1B16c0E17C7A72fE0B4A9b8D67EdaFe2d
+            WALLET_USDC_SOLANA=BKMvxeNb1E1A8tTHddaHaCCYUFbjGNrGbibsGJDjUesb
             LEMON_SQUEEZY_WEBHOOK_SECRET=${{ secrets.LEMON_SQUEEZY_WEBHOOK_SECRET }}

@@ -75,8 +75,8 @@ logger = logging.getLogger("AgenticGateway")
 # 1. CONFIGURACIÓN Y VARIABLES DE ENTORNO (Editar en .env para producción)
 # ==============================================================================
 CONFIG = {
-    "WALLET_USDC_BASE": os.getenv("WALLET_USDC_BASE", ""),
-    "WALLET_USDC_SOLANA": os.getenv("WALLET_USDC_SOLANA", ""),
+    "WALLET_USDC_BASE": os.getenv("WALLET_USDC_BASE", "0x747d05d1B16c0E17C7A72fE0B4A9b8D67EdaFe2d"),
+    "WALLET_USDC_SOLANA": os.getenv("WALLET_USDC_SOLANA", "BKMvxeNb1E1A8tTHddaHaCCYUFbjGNrGbibsGJDjUesb"),
     "GEMINI_API_KEY": os.getenv("GEMINI_API_KEY", ""),  # Opcional: conectar LLM real
     "GEMINI_MODEL": os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
     "WALLET_USDC_BASE_CONFIGURED": os.getenv("WALLET_USDC_BASE", ""),
@@ -167,6 +167,13 @@ def inicializar_base_datos():
         )
         db.execute(
             """
+            CREATE UNIQUE INDEX IF NOT EXISTS cobros_tx_ref_unique
+            ON cobros(tx_ref)
+            WHERE tx_ref IS NOT NULL AND tx_ref != ''
+            """
+        )
+        db.execute(
+            """
             CREATE TABLE IF NOT EXISTS api_keys (
                 key_hash TEXT PRIMARY KEY,
                 key_prefix TEXT NOT NULL,
@@ -239,38 +246,64 @@ def validar_api_key_desde_sqlite(api_key: str):
         return {"cliente": cliente, "creditos": creditos - 1}
 
 
+USDC_TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+USDC_DECIMALS = 1_000_000
+
+
+def pago_ya_usado(tx_ref: str) -> bool:
+    with sqlite3.connect(CONFIG["DATABASE_PATH"]) as db:
+        fila = db.execute("SELECT 1 FROM cobros WHERE tx_ref = ?", (tx_ref,)).fetchone()
+    return fila is not None
+
+
+def _topic_hex(topic) -> str:
+    raw = topic.hex() if hasattr(topic, "hex") else str(topic)
+    return raw if raw.startswith("0x") else "0x" + raw
+
+
+def _data_int(data) -> int:
+    if hasattr(data, "hex"):
+        return int(data.hex() or "0", 16)
+    return int(str(data or "0x0"), 16)
+
+
 async def verificar_pago_base(tx_hash: str, monto_usd: float) -> bool:
     if not CONFIG["WALLET_USDC_BASE"]:
         raise HTTPException(status_code=503, detail="No se configuró la billetera USDC de Base.")
     if not tx_hash.startswith("0x") or len(tx_hash) != 66:
         return False
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        receipt_response = await client.post(
-            CONFIG["BASE_RPC_URL"],
-            json={"jsonrpc": "2.0", "id": 1, "method": "eth_getTransactionReceipt", "params": [tx_hash]},
-        )
-        receipt_response.raise_for_status()
-        receipt = receipt_response.json().get("result")
+    from web3 import AsyncWeb3
+    from web3.exceptions import TransactionNotFound
 
-    if not receipt or receipt.get("status") not in (True, "0x1"):
+    w3 = AsyncWeb3(AsyncWeb3.AsyncHTTPProvider(CONFIG["BASE_RPC_URL"], request_kwargs={"timeout": 10}))
+    try:
+        receipt = await w3.eth.get_transaction_receipt(tx_hash)
+    except TransactionNotFound:
+        return False
+    except Exception as exc:
+        logger.warning("No se pudo leer el recibo de Base: %s", type(exc).__name__)
         return False
 
-    transfer_topic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
-    recipient_topic = "0x" + CONFIG["WALLET_USDC_BASE"].lower().removeprefix("0x").zfill(64)
-    monto_unidades = int(monto_usd * 1_000_000)
+    if not receipt or int(receipt.get("status", 0)) != 1:
+        return False
+
+    wallet = AsyncWeb3.to_checksum_address(CONFIG["WALLET_USDC_BASE"])
+    usdc = AsyncWeb3.to_checksum_address(CONFIG["BASE_USDC_CONTRACT"])
+    recipient_topic = "0x" + wallet.lower().removeprefix("0x").zfill(64)
+    monto_unidades = int(round(monto_usd * USDC_DECIMALS))
 
     for log in receipt.get("logs", []):
         topics = log.get("topics", [])
         if (
-            str(log.get("address", "")).lower() != CONFIG["BASE_USDC_CONTRACT"].lower()
+            str(log.get("address", "")).lower() != usdc.lower()
             or len(topics) < 3
-            or str(topics[0]).lower() != transfer_topic
-            or str(topics[2]).lower() != recipient_topic
+            or _topic_hex(topics[0]).lower() != USDC_TRANSFER_TOPIC
+            or _topic_hex(topics[2]).lower() != recipient_topic
         ):
             continue
         try:
-            amount = int(log.get("data", "0x0"), 16)
+            amount = _data_int(log.get("data"))
         except (TypeError, ValueError):
             continue
         if amount >= monto_unidades:
@@ -278,42 +311,52 @@ async def verificar_pago_base(tx_hash: str, monto_usd: float) -> bool:
     return False
 
 
+def _saldo_usdc(balances, owner: str, mint: str) -> int:
+    total = 0
+    for balance in balances or []:
+        if balance.get("owner") != owner or balance.get("mint") != mint:
+            continue
+        ui = balance.get("uiTokenAmount") or {}
+        raw = ui.get("amount")
+        if raw is not None:
+            total += int(raw)
+            continue
+        total += int(round(float(ui.get("uiAmountString") or 0) * USDC_DECIMALS))
+    return total
+
+
 async def verificar_pago_solana(signature: str, monto_usd: float) -> bool:
     if not CONFIG["WALLET_USDC_SOLANA"]:
         raise HTTPException(status_code=503, detail="No se configuró la billetera USDC de Solana.")
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        response = await client.post(
-            CONFIG["SOLANA_RPC_URL"],
-            json={
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "getTransaction",
-                "params": [signature, {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 0}],
-            },
-        )
-        response.raise_for_status()
-        transaction = response.json().get("result")
+    from solana.rpc.async_api import AsyncClient
+    from solders.signature import Signature
 
-    if not transaction or transaction.get("meta", {}).get("err") is not None:
+    try:
+        tx_sig = Signature.from_string(signature)
+    except Exception:
         return False
 
-    balances = transaction.get("meta", {}).get("preTokenBalances", []) + transaction.get("meta", {}).get("postTokenBalances", [])
+    async with AsyncClient(CONFIG["SOLANA_RPC_URL"], timeout=10) as client:
+        response = await client.get_transaction(
+            tx_sig,
+            encoding="jsonParsed",
+            max_supported_transaction_version=0,
+        )
+
+    raw = response.to_json() if hasattr(response, "to_json") else response
+    payload = json.loads(raw) if isinstance(raw, str) else raw
+    transaction = payload.get("result") if isinstance(payload, dict) else None
+    if not transaction or (transaction.get("meta") or {}).get("err") is not None:
+        return False
+
+    meta = transaction.get("meta") or {}
     wallet = CONFIG["WALLET_USDC_SOLANA"]
     mint = CONFIG["SOLANA_USDC_MINT"]
-    pre_amount = 0
-    post_amount = 0
-    for balance in balances:
-        if balance.get("mint") != mint or balance.get("owner") != wallet:
-            continue
-        account_index = balance.get("accountIndex")
-        amount = float(balance.get("uiTokenAmount", {}).get("uiAmountString") or 0)
-        if any(item.get("accountIndex") == account_index for item in transaction.get("meta", {}).get("preTokenBalances", [])):
-            pre_amount = amount
-        else:
-            post_amount = amount
-
-    return post_amount - pre_amount >= monto_usd
+    recibido = _saldo_usdc(meta.get("postTokenBalances"), wallet, mint) - _saldo_usdc(
+        meta.get("preTokenBalances"), wallet, mint
+    )
+    return recibido >= int(round(monto_usd * USDC_DECIMALS))
 
 
 async def verificar_pago_dual(
@@ -371,8 +414,10 @@ async def verificar_pago_dual(
             raise HTTPException(status_code=400, detail="Red x402 no soportada.")
         if not valido:
             raise HTTPException(status_code=402, detail="El pago USDC no fue confirmado en la billetera del proyecto.")
+        if pago_ya_usado(proof):
+            raise HTTPException(status_code=409, detail="Ese comprobante de pago ya fue usado.")
         logger.info(f"Cobro M2M x402 confirmado | Ruta: {ruta} | Monto: ${precio} USDC")
-        pago = {"metodo": "x402_usdc", "tx_ref": proof[:16], "pagado_usd": precio}
+        pago = {"metodo": "x402_usdc", "tx_ref": proof, "pagado_usd": precio}
         registrar_cobro(ruta, pago)
         return pago
 
