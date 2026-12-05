@@ -146,3 +146,6 @@ Errores: 422 entrada inválida; 429 límite de peticiones.
 - GET /mcp/tools — manifiesto de herramientas con `inputSchema`, método HTTP, precio y redes. Con método POST los argumentos van en el cuerpo JSON; con GET, como parámetros de consulta.
 - GET /openapi.json — contrato OpenAPI completo.
 - GET / — estado del servicio y tabla de precios.
+- GET /health — liveness público sin cobro; verifica la base de datos y responde `{"status": "ok", "version": "1.3.0"}`.
+- GET /.well-known/mcp.json — tarjeta del servidor MCP: endpoint, redes de pago y herramientas con precio.
+- POST /mcp — servidor MCP (JSON-RPC 2.0, Streamable HTTP, protocolo 2025-06-18). Métodos: `initialize`, `ping`, `tools/list` y `tools/call`. Cada `tools/call` se cobra con los mismos headers que la ruta REST (`X-API-Key` o `X-Payment-Tx`); sin credenciales responde `isError` con `http_status: 402`. El cuerpo admite hasta 262144 bytes; los lotes JSON-RPC no se aceptan.

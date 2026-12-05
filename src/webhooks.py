@@ -19,6 +19,7 @@ from src.gateway import GatewayError
 from src.schemas.webhooks import FiatWebhookResponse
 
 ROUTE = "/webhooks/payment"
+ALIAS_ROUTE = "/webhooks/lemonsqueezy"
 PROVIDER = "lemon_squeezy"
 CREDIT_EVENT = "license_key_created"
 CREDITS_PER_LICENSE = 1000
@@ -47,6 +48,7 @@ def _text(value: Any) -> str:
 
 
 @router.post(ROUTE, response_model=FiatWebhookResponse, include_in_schema=False)
+@router.post(ALIAS_ROUTE, response_model=FiatWebhookResponse, include_in_schema=False)
 async def lemon_squeezy_webhook(request: Request) -> FiatWebhookResponse:
     secret: str = request.app.state.settings.lemon_squeezy_webhook_secret.get_secret_value()
     if not secret:

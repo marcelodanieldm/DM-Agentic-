@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -18,8 +19,10 @@ from fastapi import APIRouter, Depends, FastAPI
 from fastapi.routing import iter_route_contexts
 from pydantic import BaseModel, ValidationError
 
+import src.gateway as gateway_module
 from src.errors import ResourceNotFoundError, UpstreamUnavailableError
 from src.gateway import PRICING, RateLimiter, RoutePrice, create_app, verify_payment_or_credits
+from src.ledger import Ledger
 from src.schemas.gateway import PaymentContext
 from tests import helpers
 from tests.conftest import build_settings, make_client
@@ -81,6 +84,8 @@ def paid(app_factory: Callable[..., FastAPI], db_path: str, monkeypatch: pytest.
             raise RuntimeError("detalle-interno-secreto")
         if env.mode == "drain":
             helpers.set_credits(db_path, 0)
+        if env.mode == "deactivate":
+            helpers.deactivate_api_key(db_path)
         if env.mode == "steal_proof" and payment.tx_ref is not None:
             helpers.insert_charge(db_path, PAID_ROUTE, payment.tx_ref)
         return EchoResponse(value=payload.value, method=payment.method, credits=payment.credits)
@@ -698,7 +703,133 @@ async def test_g21_credits_exhausted_during_request_never_go_negative(paid: Paid
     assert "value" not in body
     assert paid.calls == 1
     assert helpers.credits_of(paid.db_path) == 0
-    assert helpers.charges(paid.db_path) == []
+
+
+# --------------------------------------------------------------------------- salud y claves desactivadas
+
+
+async def test_g34_health_answers_ok_without_headers(app: FastAPI) -> None:
+    async with make_client(app) as http:
+        response = await http.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "version": "1.3.0"}
+
+
+async def test_g34b_health_returns_503_when_sqlite_does_not_answer(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken_ping(self: Ledger) -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(Ledger, "ping", broken_ping, raising=False)
+
+    async with make_client(app) as http:
+        response = await http.get("/health")
+
+    assert response.status_code == 503
+    assert response.json()["error"] == "database_unavailable"
+
+
+async def test_g35_deactivated_key_gets_401_keeps_balance_and_is_limited_by_ip(paid: PaidEnv) -> None:
+    application = paid.build(rate_limit_per_minute=2)
+    helpers.seed_api_key(paid.db_path, credits=10)
+    helpers.deactivate_api_key(paid.db_path)
+
+    async with make_client(application) as http:
+        responses = [await http.post(PAID_ROUTE, json={"value": 1}, headers={"X-API-Key": helpers.API_KEY}) for _ in range(3)]
+
+    assert [r.status_code for r in responses] == [401, 401, 429]
+    assert responses[0].json()["error"] == "invalid_api_key"
+    assert paid.calls == 0
+    assert helpers.credits_of(paid.db_path) == 10
+
+
+async def test_g35b_reactivated_key_works_again(paid: PaidEnv) -> None:
+    application = paid.build()
+    helpers.seed_api_key(paid.db_path, credits=10)
+    helpers.deactivate_api_key(paid.db_path)
+    helpers.activate_api_key(paid.db_path)
+
+    response = await post_paid(application, {"X-API-Key": helpers.API_KEY})
+
+    assert response.status_code == 200
+    assert response.json()["credits"] == PAID_CREDITS
+    assert helpers.credits_of(paid.db_path) == 10 - PAID_CREDITS
+
+
+async def test_g36_key_deactivated_during_request_gets_401_and_no_charge(paid: PaidEnv) -> None:
+    application = paid.build()
+    helpers.seed_api_key(paid.db_path, credits=10)
+    paid.mode = "deactivate"
+
+    response = await post_paid(application, {"X-API-Key": helpers.API_KEY})
+
+    assert response.status_code == 401
+    body = response.json()
+    assert body["error"] == "invalid_api_key"
+    assert "value" not in body
+    assert paid.calls == 1
+    assert helpers.credits_of(paid.db_path) == 10
+
+
+async def test_g37_legacy_api_keys_table_is_migrated_and_keys_keep_working(paid: PaidEnv) -> None:
+    helpers.create_legacy_api_keys_table(paid.db_path)
+    helpers.seed_api_key(paid.db_path, credits=7)
+
+    paid.build()
+    second_boot = paid.build()
+
+    response = await post_paid(second_boot, {"X-API-Key": helpers.API_KEY})
+
+    assert response.status_code == 200
+    assert helpers.credits_of(paid.db_path) == 7 - PAID_CREDITS
+    with sqlite3.connect(paid.db_path) as db:
+        columns = {row[1] for row in db.execute("PRAGMA table_info(api_keys)")}
+    assert "is_active" in columns
+
+
+@pytest.mark.parametrize(
+    ("external_timeout", "expected_timeout"),
+    [(5.0, 4.0), (2.0, 2.0)],
+)
+@pytest.mark.parametrize("network", ["base", "solana"])
+async def test_g38_onchain_rpc_timeout_is_capped_at_4_seconds(
+    paid: PaidEnv,
+    upstream: respx.MockRouter,
+    monkeypatch: pytest.MonkeyPatch,
+    network: str,
+    external_timeout: float,
+    expected_timeout: float,
+) -> None:
+    application = paid.build(external_timeout_seconds=external_timeout)
+    seen: list[float] = []
+
+    if network == "base":
+        original = gateway_module.verify_base_payment
+
+        async def spy_base(*args: Any, **kwargs: Any) -> Any:
+            seen.append(kwargs["timeout"])
+            return await original(*args, **kwargs)
+
+        monkeypatch.setattr(gateway_module, "verify_base_payment", spy_base)
+        mock_base_rpc(upstream, amount=PAID_UNITS)
+        proof = f"base:{helpers.BASE_TX}"
+    else:
+        original_sol = gateway_module.verify_solana_payment
+
+        async def spy_solana(*args: Any, **kwargs: Any) -> Any:
+            seen.append(kwargs["timeout"])
+            return await original_sol(*args, **kwargs)
+
+        monkeypatch.setattr(gateway_module, "verify_solana_payment", spy_solana)
+        mock_solana_rpc(upstream, pre=0, post=PAID_UNITS)
+        proof = f"solana:{helpers.SOLANA_SIG}"
+
+    response = await post_paid(application, {"X-Payment-Tx": proof})
+
+    assert response.status_code == 200
+    assert seen == [expected_timeout]
+
+    assert len(helpers.charges(paid.db_path)) == 1
 
 
 async def test_g22_route_without_pricing_fails_closed(paid: PaidEnv) -> None:

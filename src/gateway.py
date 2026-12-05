@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import sqlite3
 import time
 import uuid
 from collections import deque
@@ -32,6 +33,7 @@ from src.schemas.gateway import (
     EndpointPrice,
     ErrorResponse,
     HealthResponse,
+    LivenessResponse,
     Network,
     PaymentContext,
     PaymentOption,
@@ -44,9 +46,10 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.2.0"
+SERVICE_VERSION = "1.3.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
+ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
 
 logger = logging.getLogger("dm_agentic.gateway")
 
@@ -88,6 +91,7 @@ _MESSAGES: dict[str, str] = {
     "internal_error": "Error interno. No se realizó ningún cobro.",
     "payment_verification_unavailable": "No se pudo verificar el pago on-chain. No se realizó ningún cobro; reintente.",
     "upstream_unavailable": "La fuente externa no respondió. No se realizó ningún cobro; reintente.",
+    "database_unavailable": "La base de datos no responde. Reintente más tarde.",
     "webhook_not_configured": "El webhook de pagos no está configurado.",
     "invalid_signature": "La firma del webhook falta o no es válida.",
     "invalid_payload": "El cuerpo del webhook no tiene el formato esperado.",
@@ -197,7 +201,7 @@ async def _is_payment_confirmed(request: Request, network: Network, tx_ref: str,
         return await verify_base_payment(
             client,
             rpc_url=settings.base_rpc_url,
-            timeout=settings.external_timeout_seconds,
+            timeout=min(ONCHAIN_RPC_TIMEOUT_SECONDS, settings.external_timeout_seconds),
             tx_hash=tx_ref,
             wallet=settings.wallet_usdc_base,
             usdc_contract=settings.base_usdc_contract,
@@ -206,7 +210,7 @@ async def _is_payment_confirmed(request: Request, network: Network, tx_ref: str,
     return await verify_solana_payment(
         client,
         rpc_url=settings.solana_rpc_url,
-        timeout=settings.external_timeout_seconds,
+        timeout=min(ONCHAIN_RPC_TIMEOUT_SECONDS, settings.external_timeout_seconds),
         signature=tx_ref,
         wallet=settings.wallet_usdc_solana,
         usdc_mint=settings.solana_usdc_mint,
@@ -390,6 +394,10 @@ async def _gateway_middleware(request: Request, call_next: Callable[[Request], A
         failure = _settle(request.app.state.ledger, authorization)
         if failure is None:
             settled = True
+        elif failure == "insufficient_credits" and not request.app.state.ledger.is_api_key_active(
+            authorization.key_hash or ""
+        ):
+            response = _error_response(request_id, 401, "invalid_api_key")
         else:
             response = _error_response(request_id, 402, failure, terms=authorization.terms)
 
@@ -408,6 +416,16 @@ async def _gateway_middleware(request: Request, call_next: Callable[[Request], A
 
 
 system_router = APIRouter()
+
+
+@system_router.get("/health", response_model=LivenessResponse, tags=["Sistema"], summary="Liveness con verificación de SQLite")
+async def liveness(request: Request) -> LivenessResponse:
+    try:
+        request.app.state.ledger.ping()
+    except sqlite3.Error as exc:
+        logger.error("request_id=%s SQLite no responde: %s", request.state.request_id, exc)
+        raise GatewayError(503, "database_unavailable") from exc
+    return LivenessResponse(version=SERVICE_VERSION)
 
 
 @system_router.get("/", response_model=HealthResponse, tags=["Sistema"], summary="Estado del servicio y precios")

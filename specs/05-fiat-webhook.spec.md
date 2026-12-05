@@ -26,7 +26,7 @@
 
 | Concepto | Valor |
 |---|---|
-| Método y ruta | `POST /webhooks/payment` |
+| Método y ruta | `POST /webhooks/payment`. Alias equivalente: `POST /webhooks/lemonsqueezy` (mismo handler, para configurar el webhook con ese nombre en Lemon Squeezy o Crossmint). |
 | Precio / créditos | No aplica: no es una ruta monetizada ni usa `verify_payment_or_credits`. |
 | Herramienta MCP | Ninguna. No aparece en `/mcp/tools`, `llms.txt` ni `openapi.json`. |
 | Autenticación | Header `X-Signature`: HMAC-SHA256 en hexadecimal del cuerpo crudo, con clave `LEMON_SQUEEZY_WEBHOOK_SECRET`. |

@@ -3,9 +3,30 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Hub de servicios para agentes con cobro dual: micropagos x402 en USDC (Base y Solana) o créditos prepagos con X-API-Key.",
-    "version": "1.2.0"
+    "version": "1.3.0"
   },
   "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Sistema"
+        ],
+        "summary": "Liveness con verificación de SQLite",
+        "operationId": "liveness_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivenessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "tags": [
@@ -960,6 +981,25 @@
           "llms_txt"
         ],
         "title": "HealthResponse"
+      },
+      "LivenessResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "LivenessResponse"
       },
       "McpTool": {
         "properties": {

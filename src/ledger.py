@@ -19,7 +19,8 @@ _SCHEMA = (
         creditos INTEGER NOT NULL,
         provider TEXT NOT NULL,
         created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1
     )
     """,
     """
@@ -79,17 +80,29 @@ class Ledger:
         with self._connection() as db:
             for statement in _SCHEMA:
                 db.execute(statement)
+            columns = {row[1] for row in db.execute("PRAGMA table_info(api_keys)")}
+            if "is_active" not in columns:
+                db.execute("ALTER TABLE api_keys ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+
+    def ping(self) -> None:
+        with self._connection() as db:
+            db.execute("SELECT 1").fetchone()
 
     def find_api_key(self, api_key: str) -> ApiKeyAccount | None:
         key_hash = hash_api_key(api_key)
         with self._connection() as db:
             row = db.execute(
-                "SELECT cliente, creditos FROM api_keys WHERE key_hash = ?",
+                "SELECT cliente, creditos FROM api_keys WHERE key_hash = ? AND is_active = 1",
                 (key_hash,),
             ).fetchone()
         if row is None:
             return None
         return ApiKeyAccount(key_hash=key_hash, client=row[0], credits=int(row[1]))
+
+    def is_api_key_active(self, key_hash: str) -> bool:
+        with self._connection() as db:
+            row = db.execute("SELECT 1 FROM api_keys WHERE key_hash = ? AND is_active = 1", (key_hash,)).fetchone()
+        return row is not None
 
     def is_tx_used(self, tx_ref: str) -> bool:
         with self._connection() as db:
@@ -101,7 +114,8 @@ class Ledger:
         now = _now()
         with self._connection() as db:
             cursor = db.execute(
-                "UPDATE api_keys SET creditos = creditos - ?, updated_at = ? WHERE key_hash = ? AND creditos >= ?",
+                "UPDATE api_keys SET creditos = creditos - ?, updated_at = ? "
+                "WHERE key_hash = ? AND creditos >= ? AND is_active = 1",
                 (credits, now, key_hash, credits),
             )
             if cursor.rowcount != 1:

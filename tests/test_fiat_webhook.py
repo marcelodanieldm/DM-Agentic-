@@ -104,6 +104,19 @@ async def test_fw01_license_key_created_registers_the_key(hook: Hook) -> None:
     ]
 
 
+async def test_fw01b_lemonsqueezy_alias_registers_the_key(hook: Hook) -> None:
+    body = json.dumps(license_event()).encode("utf-8")
+    response = await hook.http.post(
+        "/webhooks/lemonsqueezy",
+        content=body,
+        headers={"content-type": "application/json", "X-Signature": helpers.sign(body, SECRET)},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["creditos"] == 1000
+    assert len(helpers.api_key_rows(hook.db_path)) == 1
+
+
 async def test_fw02_license_key_pays_for_a_monetized_route_end_to_end(hook: Hook, upstream: respx.MockRouter) -> None:
     mock_goplus(upstream)
     headers = {"X-API-Key": LICENSE_KEY}

@@ -81,6 +81,11 @@ class HealthResponse(BaseModel):
     llms_txt: str
 
 
+class LivenessResponse(BaseModel):
+    status: Literal["ok"] = "ok"
+    version: str
+
+
 class McpTool(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 

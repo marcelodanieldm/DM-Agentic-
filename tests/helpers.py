@@ -186,6 +186,27 @@ def credits_of(db_path: str, api_key: str = API_KEY) -> int:
     return int(row[0])
 
 
+def deactivate_api_key(db_path: str, api_key: str = API_KEY) -> None:
+    with closing(sqlite3.connect(db_path)) as db, db:
+        db.execute("UPDATE api_keys SET is_active = 0 WHERE key_hash = ?", (_hash(api_key),))
+
+
+def activate_api_key(db_path: str, api_key: str = API_KEY) -> None:
+    with closing(sqlite3.connect(db_path)) as db, db:
+        db.execute("UPDATE api_keys SET is_active = 1 WHERE key_hash = ?", (_hash(api_key),))
+
+
+def create_legacy_api_keys_table(db_path: str) -> None:
+    """Esquema previo a SPEC-00 v1.3.0: `api_keys` sin la columna `is_active`."""
+    with closing(sqlite3.connect(db_path)) as db, db:
+        db.execute(
+            "CREATE TABLE api_keys ("
+            "key_hash TEXT PRIMARY KEY, key_prefix TEXT NOT NULL, cliente TEXT NOT NULL, "
+            "creditos INTEGER NOT NULL, provider TEXT NOT NULL, "
+            "created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
+
+
 def insert_charge(db_path: str, route: str, tx_ref: str) -> None:
     with closing(sqlite3.connect(db_path)) as db, db:
         db.execute(

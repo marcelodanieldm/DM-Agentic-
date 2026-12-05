@@ -45,6 +45,17 @@ Settings are read from environment variables (see `specs/00-core-gateway.spec.md
 curl -s "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" -H "x-goog-api-key: $GEMINI_API_KEY" | grep '"name"'
 ```
 
+## Health checks and agent discovery
+
+- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.3.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
+- `GET /.well-known/mcp.json` is the MCP server card. Submit this URL to MCP directories.
+- `POST /mcp` is the MCP endpoint (JSON-RPC 2.0, Streamable HTTP, protocol `2025-06-18`). It is hidden from OpenAPI and documented in `llms.txt`. Verify it after each deploy:
+
+```bash
+curl -s https://agentic.dmglobal.tech/health
+curl -s -X POST https://agentic.dmglobal.tech/mcp -H 'Content-Type: application/json' -H 'MCP-Protocol-Version: 2025-06-18' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
 ## Selling prepaid credits with Lemon Squeezy
 
 The buyer's API key is the license key that Lemon Squeezy issues and shows on the receipt; the gateway registers it with 1000 credits when it receives the `license_key_created` webhook (see `specs/05-fiat-webhook.spec.md`).
