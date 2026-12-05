@@ -19,13 +19,13 @@ GOPLUS = "https://goplus.test"
 GOPLUS_BASE_PATH = "/api/v1/token_security/8453"
 GOPLUS_SOLANA_PATH = "/api/v1/solana/token_security"
 GEMINI = "https://gemini.test"
-GEMINI_MODEL = "gemini-flash-latest"
+GEMINI_MODEL = "gemini-test-model"
 GEMINI_URL = f"{GEMINI}/v1beta/models/{GEMINI_MODEL}:generateContent"
-DOLARAPI = "https://dolarapi.test"
-DOLAR_OFICIAL_URL = f"{DOLARAPI}/v1/dolares/oficial"
-DOLAR_BLUE_URL = f"{DOLARAPI}/v1/dolares/blue"
-BINANCE = "https://binance.test"
-BINANCE_P2P_URL = f"{BINANCE}/bapi/c2c/v2/friendly/c2c/adv/search"
+DOLARAPI_AR = "https://dolarapi-ar.test"
+DOLARAPI_BR = "https://dolarapi-br.test"
+DOLARAPI_MX = "https://dolarapi-mx.test"
+BINANCE_SPOT = "https://binance-spot.test"
+BINANCE_TICKER_URL = f"{BINANCE_SPOT}/api/v3/ticker/price"
 
 API_KEY = "sk_test_0123456789abcdef0123456789abcdef"
 API_KEY_CLIENT = "Cliente_Test"
@@ -195,17 +195,6 @@ def insert_charge(db_path: str, route: str, tx_ref: str) -> None:
         )
 
 
-def audits(db_path: str) -> list[dict[str, Any]]:
-    with closing(sqlite3.connect(db_path)) as db:
-        rows = db.execute(
-            "SELECT request_id, aprobado, score_confianza, motor, latencia_ms FROM auditorias_llm ORDER BY id"
-        ).fetchall()
-    return [
-        {"request_id": r[0], "aprobado": r[1], "score_confianza": r[2], "motor": r[3], "latencia_ms": r[4]}
-        for r in rows
-    ]
-
-
 def api_key_rows(db_path: str) -> list[dict[str, Any]]:
     with closing(sqlite3.connect(db_path)) as db:
         rows = db.execute(
@@ -224,20 +213,8 @@ def gemini_reply(text: str) -> dict[str, Any]:
     return {"candidates": [{"content": {"role": "model", "parts": [{"text": text}]}, "finishReason": "STOP"}]}
 
 
-def gemini_verdict(aprobado: Any, score: Any, motivo: Any = None) -> dict[str, Any]:
-    return gemini_reply(json.dumps({"aprobado": aprobado, "score_confianza": score, "motivo_fallo": motivo}))
-
-
-def dolar_quote(venta: Any) -> dict[str, Any]:
-    return {"moneda": "USD", "casa": "x", "nombre": "X", "compra": 1, "venta": venta}
-
-
-def binance_ads(prices: list[Any]) -> dict[str, Any]:
-    return {
-        "code": "000000",
-        "success": True,
-        "data": [{"adv": {"price": price, "asset": "USDT", "fiatUnit": "ARS"}} for price in prices],
-    }
+def gemini_json(payload: Any) -> dict[str, Any]:
+    return gemini_reply(json.dumps(payload, ensure_ascii=False))
 
 
 def charges(db_path: str) -> list[dict[str, Any]]:

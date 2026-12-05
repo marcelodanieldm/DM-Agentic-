@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `core_gateway` |
-| Versión | 1.1.0 |
+| Versión | 1.2.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Archivos | `src/config.py`, `src/errors.py`, `src/ledger.py`, `src/gateway.py`, `src/mcp_server.py`, `src/schemas/gateway.py`, `src/services/x402_service.py` |
 | Pruebas | `tests/test_gateway.py` |
@@ -18,7 +18,9 @@
 
 **Fuera de alcance.** `agentic_gateway_starter.py` no se modifica. Desde la versión 1.1.0 el `Dockerfile` ya no lo despliega: la imagen arranca `src.gateway`.
 
-**Cambios en 1.1.0.** Rutas gratuitas (2.2), método de cobro `free` (3.2), variables de entorno de las specs 02, 03 y 05 (3.1), tabla `auditorias_llm` (4.4) y arranque en contenedor.
+**Cambios en 1.1.0.** Rutas gratuitas (2.2), método de cobro `free` (3.2), variables de entorno de las specs 02, 03 y 05 (3.1) y arranque en contenedor.
+
+**Cambios en 1.2.0.** Precios y rutas de las specs `02-module-guardrails`, `03-module-oracle-latam` y `04-module-tourism-esports` (2.2); el manifiesto MCP informa el método HTTP de cada herramienta (3.5); nuevas URLs de fuentes y modelo de Gemini por defecto (3.1); se elimina la tabla `auditorias_llm`, que la spec 02 nueva no usa.
 
 ## 2. Interfaz HTTP & Monetización Dual
 
@@ -44,9 +46,10 @@ Toda ruta bajo `/v1/` declara `Depends(verify_payment_or_credits)`, también las
 | Ruta | Precio x402 | Créditos | Spec |
 |---|---|---|---|
 | `POST /v1/pre-trade` | 0.10 USDC | 2 | 01 |
-| `POST /v1/audit-llm` | 0.03 USDC | 1 | 02 |
-| `POST /v1/oracle-latam` | 0.25 USDC | 1 | 03 |
-| `POST /v1/travel-bridge` | Gratis | 0 | 04 |
+| `POST /v1/audit-llm` | 0.03 USDC | 1 | `02-module-guardrails` |
+| `GET /v1/oracle-latam` | 0.15 USDC | 3 | `03-module-oracle-latam` |
+| `POST /v1/tourism/china-adapt` | 0.20 USDC | 4 | `04-module-tourism-esports` |
+| `POST /v1/travel-bridge` | Gratis | 0 | `04-travel-bridge` |
 
 Una ruta que use la dependencia sin entrada en `PRICING` falla con `500 pricing_not_configured` (nunca se sirve gratis por omisión).
 
@@ -82,11 +85,13 @@ Toda respuesta incluye el header `X-Request-ID`.
 | `EXTERNAL_TIMEOUT_SECONDS` | `float` | `5.0` | `0 < x ≤ 5.0` |
 | `RATE_LIMIT_PER_MINUTE` | `int` | `60` | `≥ 1` |
 | `DATABASE_PATH` | `str` | `agentic_gateway.db` | |
-| `GEMINI_API_KEY` | secreto | `""` | Vacío = motor determinista (spec 02). |
-| `GEMINI_MODEL` | `str` | `gemini-flash-latest` | `^[A-Za-z0-9._-]+$` |
+| `GEMINI_API_KEY` | secreto | `""` | Vacío = las rutas que usan Gemini responden `503` sin cobro. |
+| `GEMINI_MODEL` | `str` | `gemini-3.1-flash-lite` | `^[A-Za-z0-9._-]+$` |
 | `GEMINI_BASE_URL` | `str` | `https://generativelanguage.googleapis.com` | |
 | `DOLARAPI_BASE_URL` | `str` | `https://dolarapi.com` | |
-| `BINANCE_P2P_BASE_URL` | `str` | `https://p2p.binance.com` | |
+| `DOLARAPI_BR_BASE_URL` | `str` | `https://br.dolarapi.com` | |
+| `DOLARAPI_MX_BASE_URL` | `str` | `https://mx.dolarapi.com` | |
+| `BINANCE_SPOT_BASE_URL` | `str` | `https://data-api.binance.vision` | |
 | `LEMON_SQUEEZY_WEBHOOK_SECRET` | secreto | `""` | Vacío = webhook deshabilitado (spec 05). |
 
 Ningún secreto tiene valor por defecto en el código. No existen API keys de demostración. Los secretos se declaran como `SecretStr` para que no aparezcan en representaciones ni en logs.
@@ -163,7 +168,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 }
 ```
 
-`inputSchema` es el JSON Schema del modelo de `Request` del módulo y siempre lleva `additionalProperties: false`. Una herramienta de una ruta gratuita informa `price_usdc = "0"`, `credits = 0` y `networks = []`.
+`inputSchema` es el JSON Schema del modelo de entrada del módulo y siempre lleva `additionalProperties: false`. `method` es `POST` o `GET`: con `POST` los argumentos van en el cuerpo JSON; con `GET`, como parámetros de consulta. Una herramienta de una ruta gratuita informa `price_usdc = "0"`, `credits = 0` y `networks = []`.
 
 ### 3.6 `HealthResponse`
 
@@ -171,7 +176,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 {
   "status": "online",
   "service": "DM Agentic Hub",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "timestamp": "2026-12-05T01:00:00Z",
   "endpoints": [{"path": "/v1/pre-trade", "price_usdc": "0.10", "credits": 2}],
   "mcp_manifest": "/mcp/tools",
@@ -199,7 +204,9 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 
 Todas las respuestas `402` usan `PaymentRequiredResponse`.
 
-La validación del cuerpo (`422`) ocurre después de este paso: sin credenciales de pago un cuerpo inválido recibe `402`. Excepción: un cuerpo que no es JSON sintácticamente válido recibe `422` antes.
+La validación del cuerpo y de los parámetros de consulta (`422`) ocurre después de este paso: sin credenciales de pago una entrada inválida recibe `402`. Excepción: un cuerpo que no es JSON sintácticamente válido recibe `422` antes.
+
+Las respuestas `422` usan el formato de FastAPI (`{"detail": [...]}`). Un número no finito recibido en la entrada (`NaN`, `Infinity`) se devuelve en `detail` como texto, porque JSON no puede representarlo.
 
 ### 4.2 Verificación on-chain
 
@@ -238,13 +245,9 @@ CREATE TABLE IF NOT EXISTS cobros (
     metodo TEXT NOT NULL, cliente TEXT, pagado_usd REAL NOT NULL, tx_ref TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS cobros_tx_ref_unique ON cobros(tx_ref) WHERE tx_ref IS NOT NULL AND tx_ref != '';
-CREATE TABLE IF NOT EXISTS auditorias_llm (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp_utc TEXT NOT NULL, request_id TEXT NOT NULL,
-    aprobado INTEGER NOT NULL, score_confianza REAL NOT NULL, motor TEXT NOT NULL, latencia_ms INTEGER NOT NULL
-);
 ```
 
-Las API keys se guardan solo como hash SHA-256. `cobros.metodo` ∈ `api_key_credits`, `x402_usdc`; `cobros.pagado_usd` es el precio de lista de la ruta. El acceso se encapsula en `src/ledger.py` (clase `Ledger`), que también da de alta API keys (spec 05) y registra auditorías (spec 02).
+Las API keys se guardan solo como hash SHA-256. `cobros.metodo` ∈ `api_key_credits`, `x402_usdc`; `cobros.pagado_usd` es el precio de lista de la ruta. El acceso se encapsula en `src/ledger.py` (clase `Ledger`), que también da de alta API keys (spec 05). Una tabla `auditorias_llm` creada por versiones anteriores puede seguir existiendo en la base; ya no se lee ni se escribe.
 
 En el despliegue, `docker-compose.yml` fija `DATABASE_PATH=/data/agentic_gateway.db` y monta el volumen con nombre `agentic-data` en `/data`, para que las API keys y los comprobantes ya usados sobrevivan a un redespliegue. Si el volumen se elimina, se pierden ambos.
 
@@ -279,7 +282,7 @@ Los módulos y servicios lanzan excepciones de `src/errors.py`; el gateway las t
 | `402` | `payment_already_used` | Comprobante ya liquidado. | No |
 | `402` | `payment_not_confirmed` | La transacción no existe, falló, o no transfiere el importe a la billetera. | No |
 | `404` | `not_found` | El módulo lanzó `ResourceNotFoundError`. | No |
-| `422` | — (formato FastAPI) | Cuerpo inválido. | No |
+| `422` | — (formato FastAPI) | Cuerpo o parámetros de consulta inválidos. | No |
 | `429` | `rate_limit_exceeded` | Más de `RATE_LIMIT_PER_MINUTE` peticiones en 60 s. | No |
 | `500` | `pricing_not_configured` | Ruta con la dependencia de cobro pero sin entrada en `PRICING`. | No |
 | `500` | `internal_error` | Excepción no controlada. | No |
@@ -322,3 +325,4 @@ Los casos que necesitan una ruta monetizada usan una ruta de prueba montada por 
 - [ ] **G-30** Ruta gratuita: responde `200` sin headers de pago, con una API key inventada y con un comprobante mal formado; no llama a ningún RPC, no descuenta créditos ni escribe en `cobros`; el contexto informa `method = "free"`; y está sujeta al rate-limit.
 - [ ] **G-31** Una entrada de `PRICING` con solo uno de los dos valores en cero, o con un valor negativo, es rechazada al definirla.
 - [ ] **G-32** Los valores de `GEMINI_API_KEY` y `LEMON_SQUEEZY_WEBHOOK_SECRET` no aparecen en la representación de `Settings`, y `GEMINI_MODEL` con caracteres fuera de `[A-Za-z0-9._-]` es rechazado.
+- [ ] **G-33** Un número no finito (`NaN`, `Infinity`, `-Infinity`) en el cuerpo responde `422` con el formato de validación de FastAPI, no `500`, y no cobra.

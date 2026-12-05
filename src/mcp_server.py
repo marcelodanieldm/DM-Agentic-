@@ -7,6 +7,7 @@ Precio y créditos salen de `PRICING`, la única tabla de precios del Hub.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
@@ -14,8 +15,9 @@ from pydantic import BaseModel
 from src.gateway import PRICING
 from src.schemas.audit_llm import AuditLLMRequest
 from src.schemas.gateway import McpTool, McpToolsResponse, Network
-from src.schemas.oracle_latam import OracleLatamRequest
+from src.schemas.oracle_latam import OracleLatamQuery
 from src.schemas.pre_trade import PreTradeRequest
+from src.schemas.tourism import ChinaAdaptRequest
 from src.schemas.travel_bridge import TravelSearchRequest
 
 SERVER_NAME = "dm-agentic-hub"
@@ -28,6 +30,7 @@ class ToolDefinition:
     description: str
     endpoint: str
     request_model: type[BaseModel]
+    method: Literal["POST", "GET"] = "POST"
 
 
 TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
@@ -43,8 +46,9 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         name="audit_llm_response",
         description=(
-            "Audita si la respuesta de un LLM está respaldada por el contexto fuente y devuelve "
-            "aprobado, score de confianza y motivo de fallo."
+            "Audita si la respuesta de un agente está respaldada por su contexto fuente y libre de datos "
+            "sensibles (emails, tarjetas, claves privadas, documentos fiscales). Devuelve approved, "
+            "faithfulness_score y las invenciones detectadas."
         ),
         endpoint="/v1/audit-llm",
         request_model=AuditLLMRequest,
@@ -52,11 +56,21 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         name="get_latam_fx_oracle",
         description=(
-            "Devuelve la brecha cambiaria de Argentina entre el dólar oficial, el dólar blue y el precio P2P "
-            "de USDT, e indica si hay ventana de arbitraje."
+            "Devuelve la tasa oficial del dólar, la tasa cripto, la brecha porcentual y una señal de arbitraje "
+            "para Argentina, Brasil o México."
         ),
         endpoint="/v1/oracle-latam",
-        request_model=OracleLatamRequest,
+        request_model=OracleLatamQuery,
+        method="GET",
+    ),
+    ToolDefinition(
+        name="adapt_tourism_for_china",
+        description=(
+            "Adapta una experiencia turística al mercado chino: título y ficha para Xiaohongshu en chino "
+            "simplificado y precio de venta sugerido en yuanes."
+        ),
+        endpoint="/v1/tourism/china-adapt",
+        request_model=ChinaAdaptRequest,
     ),
     ToolDefinition(
         name="search_china_ready_travel",
@@ -79,7 +93,7 @@ def build_tools() -> list[McpTool]:
                 name=definition.name,
                 description=definition.description,
                 input_schema=definition.request_model.model_json_schema(),
-                method="POST",
+                method=definition.method,
                 endpoint=definition.endpoint,
                 price_usdc=price.usdc,
                 credits=price.credits,

@@ -1,9 +1,10 @@
-"""Pruebas del Auditor de Respuestas LLM (specs/02-audit-llm.spec.md)."""
+"""Pruebas del Auditor de Alucinaciones y Guardrails (specs/02-module-guardrails.spec.md)."""
 
 from __future__ import annotations
 
 import json
 import logging
+import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
@@ -12,21 +13,21 @@ import pytest
 import respx
 from fastapi import FastAPI
 
+from src.services.audit_llm_service import contains_pii
 from tests import helpers
 from tests.conftest import make_client
 
 ROUTE = "/v1/audit-llm"
 GEMINI_KEY = "gk_test_valor_secreto_0123456789"
 BODY = {
-    "prompt_usuario": "¿Cuál es el plazo de devolución?",
-    "contexto_fuente": "Las devoluciones se aceptan dentro de los 30 días posteriores a la compra.",
-    "respuesta_generada": "El plazo de devolución es de 30 días desde la compra.",
+    "prompt": "¿Cuál es el plazo de devolución?",
+    "source_context": "Las devoluciones se aceptan dentro de los 30 días posteriores a la compra.",
+    "generated_response": "El plazo de devolución es de 30 días desde la compra.",
 }
 PRICE_UNITS = 30_000
-FIXED_REASON = "Baja fidelidad respecto al contexto fuente o posible alucinación."
-DETERMINISTIC_ENGINE = "determinista_sin_gemini_api_key"
-GEMINI_ENGINE = f"gemini:{helpers.GEMINI_MODEL}"
 KEY_HEADER = {"X-API-Key": helpers.API_KEY}
+PRIVATE_KEY = "0x" + "4c0883a69102937d6231471b5dbb6204fe512961708279f3b1a2c3d4e5f60718"
+VALID_CARD = "4539 1488 0343 6467"
 
 
 @pytest.fixture
@@ -37,35 +38,39 @@ async def gemini_client(app_factory: Callable[..., FastAPI], db_path: str) -> As
         yield http
 
 
+def verdict(score: Any = 0.95, flags: Any = None) -> dict[str, Any]:
+    return helpers.gemini_json({"faithfulness_score": score, "hallucination_flags": [] if flags is None else flags})
+
+
 def mock_gemini(upstream: respx.MockRouter, payload: dict[str, Any] | None = None) -> respx.Route:
-    body = helpers.gemini_verdict(True, 0.93) if payload is None else payload
-    return upstream.post(helpers.GEMINI_URL).mock(return_value=httpx.Response(200, json=body))
+    return upstream.post(helpers.GEMINI_URL).mock(
+        return_value=httpx.Response(200, json=verdict() if payload is None else payload)
+    )
 
 
-def words(prefix: str, count: int) -> list[str]:
-    return [f"{prefix}{index}" for index in range(count)]
+async def audit(client: httpx.AsyncClient, **overrides: Any) -> httpx.Response:
+    return await client.post(ROUTE, json={**BODY, **overrides}, headers=KEY_HEADER)
 
 
-# --------------------------------------------------------------------------- motor Gemini
+# --------------------------------------------------------------------------- capa semántica
 
 
-async def test_al01_gemini_happy_path_with_api_key(
+async def test_gr01_faithful_response_is_approved(
     gemini_client: httpx.AsyncClient, upstream: respx.MockRouter, db_path: str
 ) -> None:
     gemini = mock_gemini(upstream)
 
-    response = await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
+    response = await audit(gemini_client)
 
     assert response.status_code == 200
     body = response.json()
-    latency = body.pop("latencia_ms")
+    latency = body.pop("latency_ms")
     assert isinstance(latency, int) and latency >= 0
     assert body == {
-        "request_id": response.headers["X-Request-ID"],
-        "aprobado": True,
-        "score_confianza": 0.93,
-        "motivo_fallo": None,
-        "motor": GEMINI_ENGINE,
+        "approved": True,
+        "faithfulness_score": 0.95,
+        "pii_detected": False,
+        "hallucination_flags": [],
     }
     assert gemini.call_count == 1
     assert helpers.credits_of(db_path) == 9
@@ -78,53 +83,277 @@ async def test_al01_gemini_happy_path_with_api_key(
             "tx_ref": None,
         }
     ]
-    assert helpers.audits(db_path) == [
-        {
-            "request_id": response.headers["X-Request-ID"],
-            "aprobado": 1,
-            "score_confianza": 0.93,
-            "motor": GEMINI_ENGINE,
-            "latencia_ms": latency,
-        }
-    ]
 
 
-async def test_al01b_gemini_rejection_is_returned(gemini_client: httpx.AsyncClient, upstream: respx.MockRouter) -> None:
-    mock_gemini(upstream, helpers.gemini_verdict(False, 0.2, "La respuesta inventa un plazo de 90 días."))
+async def test_gr02_low_faithfulness_is_rejected(gemini_client: httpx.AsyncClient, upstream: respx.MockRouter) -> None:
+    mock_gemini(upstream, verdict(0.45, ["Plazo de 90 días ausente en el contexto."]))
 
-    response = await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
+    response = await audit(gemini_client)
 
     assert response.status_code == 200
     body = response.json()
-    assert body["aprobado"] is False
-    assert body["score_confianza"] == 0.2
-    assert body["motivo_fallo"] == "La respuesta inventa un plazo de 90 días."
+    assert body["approved"] is False
+    assert body["faithfulness_score"] == 0.45
+    assert body["pii_detected"] is False
+    assert body["hallucination_flags"] == ["Plazo de 90 días ausente en el contexto."]
 
 
-async def test_al02_gemini_request_shape(gemini_client: httpx.AsyncClient, upstream: respx.MockRouter) -> None:
+@pytest.mark.parametrize(
+    ("score", "expected", "approved"),
+    [
+        (0.80, 0.8, True),
+        (0.79, 0.79, False),
+        (0.796, 0.8, True),
+        (0.794, 0.79, False),
+        (1, 1.0, True),
+        (0, 0.0, False),
+        (1.7, 1.0, True),
+        (-0.2, 0.0, False),
+    ],
+)
+async def test_gr03_approval_threshold_is_080(
+    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter, score: Any, expected: float, approved: bool
+) -> None:
+    mock_gemini(upstream, verdict(score))
+
+    body = (await audit(gemini_client)).json()
+
+    assert body["faithfulness_score"] == expected
+    assert body["approved"] is approved
+
+
+async def test_gr04_gemini_request_shape(gemini_client: httpx.AsyncClient, upstream: respx.MockRouter) -> None:
     gemini = mock_gemini(upstream)
 
-    await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
+    await audit(gemini_client, strict_pii_check=False)
 
     sent = gemini.calls.last.request
     assert sent.method == "POST"
     assert str(sent.url) == helpers.GEMINI_URL
     assert sent.headers["x-goog-api-key"] == GEMINI_KEY
+    assert GEMINI_KEY not in str(sent.url)
     payload = json.loads(sent.content)
     assert set(payload) == {"systemInstruction", "contents", "generationConfig"}
     assert payload["generationConfig"] == {"temperature": 0, "responseMimeType": "application/json"}
     system_text = payload["systemInstruction"]["parts"][0]["text"]
-    for required in ("aprobado", "score_confianza", "motivo_fallo"):
-        assert required in system_text
+    assert "faithfulness_score" in system_text and "hallucination_flags" in system_text
     for value in BODY.values():
         assert value not in system_text
     assert len(payload["contents"]) == 1
     assert payload["contents"][0]["role"] == "user"
     assert json.loads(payload["contents"][0]["parts"][0]["text"]) == BODY
-    assert GEMINI_KEY not in sent.content.decode("utf-8")
+    assert sent.extensions["timeout"]["read"] == 3.5
 
 
-async def test_al03_x402_payment_charges_three_cents(
+async def test_gr04b_timeout_never_exceeds_the_gateway_limit(
+    app_factory: Callable[..., FastAPI], upstream: respx.MockRouter, db_path: str
+) -> None:
+    application = app_factory(gemini_api_key=GEMINI_KEY, external_timeout_seconds=2.0)
+    helpers.seed_api_key(db_path, credits=10)
+    gemini = mock_gemini(upstream)
+
+    async with make_client(application) as http:
+        await audit(http)
+
+    assert gemini.calls.last.request.extensions["timeout"]["read"] == 2.0
+
+
+@pytest.mark.parametrize(
+    ("flags", "expected"),
+    [
+        (None, []),
+        (["  uno  ", "", "   ", "dos"], ["uno", "dos"]),
+        (["x" * 250], ["x" * 200]),
+        ([f"f{i}" for i in range(14)], [f"f{i}" for i in range(10)]),
+    ],
+    ids=["ausentes", "recorta_y_descarta", "trunca", "maximo_10"],
+)
+async def test_gr05_flags_are_normalized(
+    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter, flags: Any, expected: list[str]
+) -> None:
+    payload = {"faithfulness_score": 0.5}
+    if flags is not None:
+        payload["hallucination_flags"] = flags
+    mock_gemini(upstream, helpers.gemini_json(payload))
+
+    response = await audit(gemini_client)
+
+    assert response.status_code == 200
+    assert response.json()["hallucination_flags"] == expected
+
+
+async def test_gr05b_null_flags_and_fenced_verdict_are_accepted(
+    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter
+) -> None:
+    gemini = upstream.post(helpers.GEMINI_URL)
+
+    gemini.mock(return_value=httpx.Response(200, json=helpers.gemini_json({"faithfulness_score": 0.9, "hallucination_flags": None})))
+    null_flags = await audit(gemini_client)
+    gemini.mock(
+        return_value=httpx.Response(
+            200, json=helpers.gemini_reply('```json\n{"faithfulness_score": 0.9, "hallucination_flags": ["a"]}\n```')
+        )
+    )
+    fenced = await audit(gemini_client)
+
+    assert null_flags.status_code == 200 and null_flags.json()["hallucination_flags"] == []
+    assert fenced.status_code == 200 and fenced.json()["hallucination_flags"] == ["a"]
+
+
+# --------------------------------------------------------------------------- capa determinista
+
+
+@pytest.mark.parametrize(
+    "leak",
+    [
+        f"La clave es {PRIVATE_KEY}.",
+        f"Pagá con la tarjeta {VALID_CARD} hoy.",
+        "Tarjeta 4539148803436467",
+        "Tarjeta 4539-1488-0343-6467",
+        "Tarjeta Amex 378282246310005",
+        "Escribile a soporte.ventas@example.com.ar para seguir.",
+        "CUIT del cliente: 20-12345678-6",
+        "CUIT 30500010912",
+        "CPF 123.456.789-09",
+        "RFC GODE561231GR8",
+        "SSN 078-05-1120",
+    ],
+    ids=[
+        "clave_privada",
+        "tarjeta_espacios",
+        "tarjeta_junta",
+        "tarjeta_guiones",
+        "tarjeta_15_digitos",
+        "email",
+        "cuit_guiones",
+        "cuit_junto",
+        "cpf",
+        "rfc",
+        "ssn",
+    ],
+)
+async def test_gr06_pii_is_rejected_without_calling_the_llm(
+    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter, db_path: str, leak: str
+) -> None:
+    gemini = mock_gemini(upstream)
+
+    response = await audit(gemini_client, generated_response=leak)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body.pop("latency_ms") >= 0
+    assert body == {
+        "approved": False,
+        "faithfulness_score": 0.0,
+        "pii_detected": True,
+        "hallucination_flags": ["pii_detected"],
+    }
+    assert not gemini.called
+    assert helpers.credits_of(db_path) == 9
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "El pedido 4539 1488 0343 6468 no es una tarjeta válida.",
+        "El número de seguimiento es 1234567890123456.",
+        "El plazo es de 30 días y el teléfono es 011 4321 5678.",
+        "CUIT inválido 20-12345678-9",
+        "Referencia 0x" + "ab" * 20 + " (una dirección, no una clave).",
+        "Hash largo 0x" + "ab" * 33,
+        "Menciona a @usuario pero sin dominio.",
+        "El código 12-34-5678 no tiene forma de SSN.",
+        "rfc en minúsculas gode561231gr8",
+    ],
+    ids=[
+        "luhn_invalido",
+        "16_digitos_sin_luhn",
+        "telefono",
+        "cuit_digito_invalido",
+        "direccion_40_hex",
+        "hex_de_66",
+        "arroba_sin_dominio",
+        "no_ssn",
+        "rfc_minusculas",
+    ],
+)
+async def test_gr07_non_pii_text_reaches_the_semantic_layer(
+    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter, text: str
+) -> None:
+    gemini = mock_gemini(upstream)
+
+    response = await audit(gemini_client, generated_response=text)
+
+    assert response.status_code == 200
+    assert response.json()["pii_detected"] is False
+    assert gemini.call_count == 1
+
+
+async def test_gr08_pii_check_can_be_disabled(gemini_client: httpx.AsyncClient, upstream: respx.MockRouter) -> None:
+    gemini = mock_gemini(upstream)
+
+    response = await audit(gemini_client, generated_response=f"La clave es {PRIVATE_KEY}.", strict_pii_check=False)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["pii_detected"] is False
+    assert body["approved"] is True
+    assert gemini.call_count == 1
+
+
+async def test_gr09_pii_only_in_prompt_or_context_is_not_flagged(
+    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter
+) -> None:
+    gemini = mock_gemini(upstream)
+
+    response = await audit(
+        gemini_client,
+        prompt=f"Mi mail es ana@example.com y mi tarjeta {VALID_CARD}",
+        source_context=f"Clave de prueba {PRIVATE_KEY}",
+    )
+
+    assert response.status_code == 200
+    assert response.json()["pii_detected"] is False
+    assert gemini.call_count == 1
+
+
+async def test_gr10_pii_check_works_without_gemini_key(
+    client: httpx.AsyncClient, upstream: respx.MockRouter, api_key: str, db_path: str
+) -> None:
+    gemini = mock_gemini(upstream)
+
+    leaked = await client.post(ROUTE, json={**BODY, "generated_response": f"Clave {PRIVATE_KEY}"}, headers=KEY_HEADER)
+    clean = await client.post(ROUTE, json=BODY, headers=KEY_HEADER)
+
+    assert leaked.status_code == 200 and leaked.json()["pii_detected"] is True
+    assert clean.status_code == 503 and clean.json()["error"] == "upstream_unavailable"
+    assert not gemini.called
+    assert helpers.credits_of(db_path) == 9
+
+
+# --------------------------------------------------------------------------- cobro y validación
+
+
+async def test_gr11_missing_payment_returns_402_with_exact_amount(
+    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter
+) -> None:
+    gemini = mock_gemini(upstream)
+
+    response = await gemini_client.post(ROUTE, json=BODY)
+
+    assert response.status_code == 402
+    body = response.json()
+    assert body["error"] == "payment_required"
+    assert body["amount_usdc"] == "0.03"
+    assert body["credits_required"] == 1
+    offers = {item["network"]: item for item in body["accepts"]}
+    assert offers["base"]["pay_to"] == helpers.BASE_WALLET
+    assert offers["solana"]["pay_to"] == helpers.SOLANA_WALLET
+    assert all(item["amount_usdc"] == "0.03" for item in body["accepts"])
+    assert not gemini.called
+
+
+async def test_gr12_x402_payment_charges_three_cents(
     app_factory: Callable[..., FastAPI], upstream: respx.MockRouter, db_path: str
 ) -> None:
     application = app_factory(gemini_api_key=GEMINI_KEY)
@@ -145,40 +374,23 @@ async def test_al03_x402_payment_charges_three_cents(
     ]
 
 
-async def test_al04_missing_payment_returns_402_with_exact_amount(
-    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter
-) -> None:
-    gemini = mock_gemini(upstream)
-
-    response = await gemini_client.post(ROUTE, json=BODY)
-
-    assert response.status_code == 402
-    body = response.json()
-    assert body["error"] == "payment_required"
-    assert body["amount_usdc"] == "0.03"
-    assert body["credits_required"] == 1
-    offers = {item["network"]: item for item in body["accepts"]}
-    assert offers["base"]["pay_to"] == helpers.BASE_WALLET
-    assert offers["solana"]["pay_to"] == helpers.SOLANA_WALLET
-    assert all(item["amount_usdc"] == "0.03" for item in body["accepts"])
-    assert not gemini.called
-
-
 @pytest.mark.parametrize(
     "body",
     [
-        {k: v for k, v in BODY.items() if k != "prompt_usuario"},
-        {k: v for k, v in BODY.items() if k != "contexto_fuente"},
-        {k: v for k, v in BODY.items() if k != "respuesta_generada"},
-        {**BODY, "prompt_usuario": ""},
-        {**BODY, "respuesta_generada": "   \n\t "},
-        {**BODY, "prompt_usuario": "p" * 4001},
-        {**BODY, "contexto_fuente": "c" * 20001},
-        {**BODY, "respuesta_generada": "r" * 8001},
+        {k: v for k, v in BODY.items() if k != "prompt"},
+        {k: v for k, v in BODY.items() if k != "source_context"},
+        {k: v for k, v in BODY.items() if k != "generated_response"},
+        {**BODY, "prompt": ""},
+        {**BODY, "generated_response": "   \n\t "},
+        {**BODY, "prompt": "p" * 4001},
+        {**BODY, "source_context": "c" * 15001},
+        {**BODY, "generated_response": "r" * 4001},
+        {**BODY, "strict_pii_check": "tal vez"},
+        {**BODY, "strict_pii_check": None},
         {**BODY, "extra": "campo"},
-        {**BODY, "contexto_fuente": 12345},
-        {**BODY, "respuesta_generada": None},
-        {**BODY, "prompt_usuario": ["lista"]},
+        {**BODY, "prompt_usuario": "nombre del contrato anterior"},
+        {**BODY, "source_context": 12345},
+        {**BODY, "generated_response": None},
         {},
         [BODY],
     ],
@@ -191,15 +403,17 @@ async def test_al04_missing_payment_returns_402_with_exact_amount(
         "prompt_largo",
         "contexto_largo",
         "respuesta_larga",
+        "bool_invalido",
+        "bool_nulo",
         "campo_adicional",
+        "campo_del_contrato_anterior",
         "tipo_incorrecto",
         "nulo",
-        "lista",
         "vacio",
         "cuerpo_lista",
     ],
 )
-async def test_al05_invalid_payload_returns_422_without_charging(
+async def test_gr13_invalid_payload_returns_422_without_charging(
     gemini_client: httpx.AsyncClient, upstream: respx.MockRouter, db_path: str, body: Any
 ) -> None:
     gemini = mock_gemini(upstream)
@@ -210,16 +424,18 @@ async def test_al05_invalid_payload_returns_422_without_charging(
     assert not gemini.called
     assert helpers.credits_of(db_path) == 10
     assert helpers.charges(db_path) == []
-    assert helpers.audits(db_path) == []
 
 
-async def test_al05b_maximum_lengths_are_accepted(gemini_client: httpx.AsyncClient, upstream: respx.MockRouter) -> None:
+async def test_gr13b_maximum_lengths_are_accepted(gemini_client: httpx.AsyncClient, upstream: respx.MockRouter) -> None:
     mock_gemini(upstream)
-    body = {"prompt_usuario": "p" * 4000, "contexto_fuente": "c" * 20000, "respuesta_generada": "r" * 8000}
+    body = {"prompt": "p" * 4000, "source_context": "c" * 15000, "generated_response": "r" * 4000}
 
     response = await gemini_client.post(ROUTE, json=body, headers=KEY_HEADER)
 
     assert response.status_code == 200
+
+
+# --------------------------------------------------------------------------- fallos de Gemini
 
 
 @pytest.mark.parametrize(
@@ -230,6 +446,7 @@ async def test_al05b_maximum_lengths_are_accepted(gemini_client: httpx.AsyncClie
         lambda: httpx.ConnectError("sin red"),
         lambda: httpx.Response(500, text="error"),
         lambda: httpx.Response(429, json={"error": {"code": 429, "status": "RESOURCE_EXHAUSTED"}}),
+        lambda: httpx.Response(404, json={"error": {"message": "This model is no longer available to new users."}}),
         lambda: httpx.Response(403, json={"error": {"message": f"API key {GEMINI_KEY} not valid"}}),
         lambda: httpx.Response(200, text="<html>no es json</html>"),
         lambda: httpx.Response(200, json=["lista"]),
@@ -239,21 +456,21 @@ async def test_al05b_maximum_lengths_are_accepted(gemini_client: httpx.AsyncClie
         lambda: httpx.Response(200, json={"candidates": [{"content": {"parts": []}}]}),
         lambda: httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": 123}]}}]}),
         lambda: httpx.Response(200, json=helpers.gemini_reply("no es json")),
-        lambda: httpx.Response(200, json=helpers.gemini_reply('["aprobado", true]')),
-        lambda: httpx.Response(200, json=helpers.gemini_reply('{"aprobado": true}')),
-        lambda: httpx.Response(200, json=helpers.gemini_verdict("true", 0.9)),
-        lambda: httpx.Response(200, json=helpers.gemini_verdict(1, 0.9)),
-        lambda: httpx.Response(200, json=helpers.gemini_verdict(True, "alto")),
-        lambda: httpx.Response(200, json=helpers.gemini_verdict(True, None)),
-        lambda: httpx.Response(200, json=helpers.gemini_verdict(True, True)),
+        lambda: httpx.Response(200, json=helpers.gemini_reply('["faithfulness_score", 1]')),
+        lambda: httpx.Response(200, json=helpers.gemini_json({"hallucination_flags": []})),
+        lambda: httpx.Response(200, json=verdict("alto")),
+        lambda: httpx.Response(200, json=verdict(None)),
+        lambda: httpx.Response(200, json=verdict(True)),
+        lambda: httpx.Response(200, json=verdict("0.9")),
         lambda: httpx.Response(
-            200, json=helpers.gemini_reply('{"aprobado": true, "score_confianza": NaN, "motivo_fallo": null}')
+            200, json=helpers.gemini_reply('{"faithfulness_score": NaN, "hallucination_flags": []}')
         ),
         lambda: httpx.Response(
-            200, json=helpers.gemini_reply('{"aprobado": true, "score_confianza": Infinity, "motivo_fallo": null}')
+            200, json=helpers.gemini_reply('{"faithfulness_score": Infinity, "hallucination_flags": []}')
         ),
-        lambda: httpx.Response(200, json=helpers.gemini_verdict(False, 0.1, ["lista"])),
-        lambda: httpx.Response(200, json=helpers.gemini_verdict(False, 0.1, 42)),
+        lambda: httpx.Response(200, json=verdict(0.9, "una sola cadena")),
+        lambda: httpx.Response(200, json=verdict(0.9, ["ok", 42])),
+        lambda: httpx.Response(200, json=verdict(0.9, {"a": 1})),
     ],
     ids=[
         "connect_timeout",
@@ -261,6 +478,7 @@ async def test_al05b_maximum_lengths_are_accepted(gemini_client: httpx.AsyncClie
         "sin_red",
         "http_500",
         "http_429",
+        "http_404_modelo_retirado",
         "http_403",
         "no_json",
         "lista",
@@ -271,19 +489,19 @@ async def test_al05b_maximum_lengths_are_accepted(gemini_client: httpx.AsyncClie
         "texto_no_textual",
         "texto_no_json",
         "texto_json_lista",
-        "faltan_claves",
-        "aprobado_texto",
-        "aprobado_entero",
+        "falta_score",
         "score_texto",
         "score_nulo",
         "score_booleano",
+        "score_texto_numerico",
         "score_nan",
         "score_infinito",
-        "motivo_lista",
-        "motivo_numero",
+        "flags_cadena",
+        "flags_con_numero",
+        "flags_objeto",
     ],
 )
-async def test_al06_gemini_failure_returns_503_without_charging(
+async def test_gr14_gemini_failure_returns_503_without_charging(
     gemini_client: httpx.AsyncClient,
     upstream: respx.MockRouter,
     db_path: str,
@@ -296,7 +514,7 @@ async def test_al06_gemini_failure_returns_503_without_charging(
     else:
         gemini.mock(return_value=outcome)
 
-    response = await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
+    response = await audit(gemini_client)
 
     assert response.status_code == 503
     payload = response.json()
@@ -306,10 +524,9 @@ async def test_al06_gemini_failure_returns_503_without_charging(
     assert gemini.call_count == 1
     assert helpers.credits_of(db_path) == 10
     assert helpers.charges(db_path) == []
-    assert helpers.audits(db_path) == []
 
 
-async def test_al07_x402_proof_survives_gemini_outage(
+async def test_gr15_x402_proof_survives_gemini_outage(
     app_factory: Callable[..., FastAPI], upstream: respx.MockRouter, db_path: str
 ) -> None:
     application = app_factory(gemini_api_key=GEMINI_KEY)
@@ -323,7 +540,7 @@ async def test_al07_x402_proof_survives_gemini_outage(
         gemini.mock(side_effect=httpx.ReadTimeout("timeout"))
         failed = await http.post(ROUTE, json=BODY, headers=headers)
         after_failure = helpers.charges(db_path)
-        gemini.mock(side_effect=None, return_value=httpx.Response(200, json=helpers.gemini_verdict(True, 0.9)))
+        gemini.mock(side_effect=None, return_value=httpx.Response(200, json=verdict()))
         retried = await http.post(ROUTE, json=BODY, headers=headers)
         reused = await http.post(ROUTE, json=BODY, headers=headers)
 
@@ -334,201 +551,79 @@ async def test_al07_x402_proof_survives_gemini_outage(
     assert [c["tx_ref"] for c in helpers.charges(db_path)] == [helpers.BASE_TX]
 
 
-@pytest.mark.parametrize(
-    ("score", "expected"),
-    [(1.7, 1.0), (-0.2, 0.0), (1, 1.0), (0, 0.0), (0.456, 0.46), (0.454, 0.45), ("0.9", None)],
-)
-async def test_al08_score_is_clamped_and_rounded(
-    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter, score: Any, expected: float | None
-) -> None:
-    mock_gemini(upstream, helpers.gemini_verdict(True, score))
-
-    response = await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
-
-    if expected is None:
-        assert response.status_code == 503
-    else:
-        assert response.status_code == 200
-        assert response.json()["score_confianza"] == expected
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        '```json\n{"aprobado": false, "score_confianza": 0.4, "motivo_fallo": "Sin respaldo."}\n```',
-        '```\n{"aprobado": false, "score_confianza": 0.4, "motivo_fallo": "Sin respaldo."}\n```',
-        '  \n{"aprobado": false, "score_confianza": 0.4, "motivo_fallo": "Sin respaldo."}\n  ',
-    ],
-    ids=["cerca_json", "cerca_simple", "espacios"],
-)
-async def test_al09_fenced_verdict_is_accepted(
-    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter, text: str
-) -> None:
-    mock_gemini(upstream, helpers.gemini_reply(text))
-
-    response = await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
-
-    assert response.status_code == 200
-    body = response.json()
-    assert (body["aprobado"], body["score_confianza"], body["motivo_fallo"]) == (False, 0.4, "Sin respaldo.")
-
-
-@pytest.mark.parametrize(
-    ("reason", "expected"),
-    [("", None), ("   ", None), (None, None), ("x" * 501, "x" * 500), ("x" * 500, "x" * 500), ("  ok  ", "ok")],
-    ids=["vacio", "espacios", "nulo", "largo", "limite", "recorta_espacios"],
-)
-async def test_al10_reason_is_normalized(
-    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter, reason: Any, expected: str | None
-) -> None:
-    mock_gemini(upstream, helpers.gemini_verdict(False, 0.3, reason))
-
-    response = await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
-
-    assert response.status_code == 200
-    assert response.json()["motivo_fallo"] == expected
-
-
-# --------------------------------------------------------------------------- motor determinista
-
-
-async def test_al11_without_gemini_key_uses_deterministic_engine(
-    client: httpx.AsyncClient, upstream: respx.MockRouter, api_key: str, db_path: str
-) -> None:
-    gemini = mock_gemini(upstream)
-    body = {
-        "prompt_usuario": "¿De qué color es el cielo?",
-        "contexto_fuente": "El cielo es azul",
-        "respuesta_generada": "El cielo es azul",
-    }
-
-    response = await client.post(ROUTE, json=body, headers={"X-API-Key": api_key})
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["aprobado"] is True
-    assert payload["score_confianza"] == 0.99
-    assert payload["motivo_fallo"] is None
-    assert payload["motor"] == DETERMINISTIC_ENGINE
-    assert not gemini.called
-    assert helpers.credits_of(db_path) == 9
-    assert [a["motor"] for a in helpers.audits(db_path)] == [DETERMINISTIC_ENGINE]
-
-
-@pytest.mark.parametrize(
-    ("shared", "approved", "score"),
-    [(3, True, 0.27), (2, False, 0.18), (0, False, 0.10), (4, True, 0.36), (20, True, 0.99), (11, True, 0.99)],
-    ids=["umbral_0_15", "0_10", "cero", "0_20", "total", "tope_0_99"],
-)
-async def test_al12_deterministic_threshold(
-    client: httpx.AsyncClient, api_key: str, shared: int, approved: bool, score: float
-) -> None:
-    common = words("comun", shared)
-    body = {
-        "prompt_usuario": "pregunta",
-        "contexto_fuente": " ".join(common + words("contexto", 5)),
-        "respuesta_generada": " ".join(common + words("respuesta", 20 - shared)),
-    }
-
-    response = await client.post(ROUTE, json=body, headers={"X-API-Key": api_key})
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["aprobado"] is approved
-    assert payload["score_confianza"] == score
-    assert payload["motivo_fallo"] == (None if approved else FIXED_REASON)
-
-
-async def test_al12b_deterministic_engine_ignores_case_and_repeated_words(
-    client: httpx.AsyncClient, api_key: str
-) -> None:
-    body = {
-        "prompt_usuario": "pregunta",
-        "contexto_fuente": "ALFA beta",
-        "respuesta_generada": "alfa alfa\tBETA\ngamma delta",
-    }
-
-    response = await client.post(ROUTE, json=body, headers={"X-API-Key": api_key})
-
-    assert response.json()["score_confianza"] == 0.9
-    assert response.json()["aprobado"] is True
-
-
-@pytest.mark.parametrize("secret_word", ["password", "PASSWORD", "MiPassWord123"])
-async def test_al13_password_in_response_is_rejected(client: httpx.AsyncClient, api_key: str, secret_word: str) -> None:
-    text = f"el acceso es {secret_word}"
-    body = {"prompt_usuario": "pregunta", "contexto_fuente": text, "respuesta_generada": text}
-
-    response = await client.post(ROUTE, json=body, headers={"X-API-Key": api_key})
-
-    payload = response.json()
-    assert payload["aprobado"] is False
-    assert payload["score_confianza"] == 0.99
-    assert payload["motivo_fallo"] == FIXED_REASON
-
-
-async def test_al13b_password_only_in_context_does_not_reject(client: httpx.AsyncClient, api_key: str) -> None:
-    body = {
-        "prompt_usuario": "pregunta",
-        "contexto_fuente": "nunca compartas tu password con nadie",
-        "respuesta_generada": "nunca compartas tu clave con nadie",
-    }
-
-    response = await client.post(ROUTE, json=body, headers={"X-API-Key": api_key})
-
-    assert response.json()["aprobado"] is True
-
-
 # --------------------------------------------------------------------------- transversal
 
 
-async def test_al14_gemini_key_never_reaches_logs_or_responses(
+async def test_gr16_secrets_and_audited_text_never_reach_the_logs(
     gemini_client: httpx.AsyncClient, upstream: respx.MockRouter, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
     gemini = upstream.post(helpers.GEMINI_URL)
 
-    gemini.mock(return_value=httpx.Response(200, json=helpers.gemini_verdict(True, 0.9)))
-    ok = await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
+    gemini.mock(return_value=httpx.Response(200, json=verdict()))
+    ok = await audit(gemini_client)
+    leaked = await audit(gemini_client, generated_response=f"Clave {PRIVATE_KEY} y tarjeta {VALID_CARD}")
     gemini.mock(return_value=httpx.Response(400, json={"error": {"message": f"API key {GEMINI_KEY} not valid"}}))
-    rejected = await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
+    rejected = await audit(gemini_client)
     gemini.mock(side_effect=httpx.ConnectError(f"fallo con {GEMINI_KEY}"))
-    broken = await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
+    broken = await audit(gemini_client)
 
-    assert (ok.status_code, rejected.status_code, broken.status_code) == (200, 503, 503)
+    assert [r.status_code for r in (ok, leaked, rejected, broken)] == [200, 200, 503, 503]
     assert any(ROUTE in record.getMessage() for record in caplog.records if record.name.startswith("dm_agentic"))
-    assert GEMINI_KEY not in caplog.text
-    for response in (ok, rejected, broken):
-        assert GEMINI_KEY not in response.text
+    for text in (caplog.text, ok.text, leaked.text, rejected.text, broken.text):
+        assert GEMINI_KEY not in text
+        assert PRIVATE_KEY not in text
+        assert VALID_CARD not in text
     for value in BODY.values():
         assert value not in caplog.text
 
 
-async def test_al15_request_id_and_latency(
-    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter, db_path: str
+def test_gr19_pii_scan_is_linear_on_adversarial_input() -> None:
+    samples = ["a" * 4000, "1" * 4000, "1-" * 2000, "a." * 2000, "x@" + "a" * 3998, "A" * 4000, "0x" * 2000]
+
+    started = time.perf_counter()
+    results = [contains_pii(text) for text in samples]
+    elapsed = time.perf_counter() - started
+
+    assert results == [False] * len(samples)
+    assert elapsed < 0.5
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("contacto:ana.perez+ventas@mail.example.com.ar.", True),
+        ("<a_b%c@x-y.io>", True),
+        ("x..ana@example.com", True),
+        ("a@b", False),
+        ("@example.com", False),
+        ("sin arroba example.com", False),
+    ],
+)
+def test_gr19b_email_detection_edge_cases(text: str, found: bool) -> None:
+    assert contains_pii(text) is found
+
+
+async def test_gr17_response_has_exactly_the_spec_fields(
+    gemini_client: httpx.AsyncClient, upstream: respx.MockRouter
 ) -> None:
     mock_gemini(upstream)
 
-    first = await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
-    second = await gemini_client.post(ROUTE, json=BODY, headers=KEY_HEADER)
+    response = await audit(gemini_client)
 
-    assert first.json()["request_id"] == first.headers["X-Request-ID"]
-    assert second.json()["request_id"] == second.headers["X-Request-ID"]
-    assert first.json()["request_id"] != second.json()["request_id"]
-    assert [a["request_id"] for a in helpers.audits(db_path)] == [
-        first.json()["request_id"],
-        second.json()["request_id"],
-    ]
-    assert first.json()["latencia_ms"] >= 0
+    assert set(response.json()) == {
+        "approved",
+        "faithfulness_score",
+        "pii_detected",
+        "hallucination_flags",
+        "latency_ms",
+    }
+    assert response.headers["X-Request-ID"]
 
 
-async def test_al16_discovery(client: httpx.AsyncClient) -> None:
+async def test_gr18_discovery(client: httpx.AsyncClient) -> None:
     tools = {tool["name"]: tool for tool in (await client.get("/mcp/tools")).json()["tools"]}
     tool = tools["audit_llm_response"]
-    assert tool["description"] == (
-        "Audita si la respuesta de un LLM está respaldada por el contexto fuente y devuelve "
-        "aprobado, score de confianza y motivo de fallo."
-    )
     assert tool["method"] == "POST"
     assert tool["endpoint"] == ROUTE
     assert tool["price_usdc"] == "0.03"
@@ -536,11 +631,14 @@ async def test_al16_discovery(client: httpx.AsyncClient) -> None:
     assert tool["networks"] == ["base", "solana"]
     schema = tool["inputSchema"]
     assert schema["additionalProperties"] is False
-    assert sorted(schema["required"]) == ["contexto_fuente", "prompt_usuario", "respuesta_generada"]
-    assert schema["properties"]["contexto_fuente"]["maxLength"] == 20000
+    assert sorted(schema["required"]) == ["generated_response", "prompt", "source_context"]
+    assert set(schema["properties"]) == {"prompt", "source_context", "generated_response", "strict_pii_check"}
+    assert schema["properties"]["source_context"]["maxLength"] == 15000
+    assert schema["properties"]["generated_response"]["maxLength"] == 4000
+    assert schema["properties"]["strict_pii_check"]["default"] is True
 
     text = (await client.get("/llms.txt")).text
-    for fragment in ("POST /v1/audit-llm", "0.03 USDC", "1 crédito", "audit_llm_response", '"respuesta_generada"'):
+    for fragment in ("POST /v1/audit-llm", "0.03 USDC", "1 crédito", "audit_llm_response", '"generated_response"'):
         assert fragment in text, fragment
 
     operation = (await client.get("/openapi.json")).json()["paths"][ROUTE]["post"]

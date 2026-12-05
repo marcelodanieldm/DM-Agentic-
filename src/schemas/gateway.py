@@ -87,7 +87,7 @@ class McpTool(BaseModel):
     name: str
     description: str
     input_schema: dict[str, Any] = Field(alias="inputSchema")
-    method: Literal["POST"]
+    method: Literal["POST", "GET"]
     endpoint: str
     price_usdc: Decimal
     credits: int

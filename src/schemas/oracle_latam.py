@@ -1,50 +1,29 @@
-"""Contratos de datos del Oráculo Cambiario LatAm (specs/03-oracle-latam.spec.md)."""
+"""Contratos de datos del Oráculo LatAm (specs/03-module-oracle-latam.spec.md)."""
 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
-from src.schemas.gateway import BillingInfo
-
-Country = Literal["AR"]
-Indicator = Literal["fx_arbitrage", "p2p_spread"]
+Country = Literal["AR", "BR", "MX"]
+ArbitrageSignal = Literal["HIGH_SPREAD", "NEUTRAL", "COMPRESSED"]
 
 
-class OracleLatamRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-        json_schema_extra={"examples": [{"pais": "AR", "indicador": "fx_arbitrage"}]},
-    )
+class OracleLatamQuery(BaseModel):
+    """Parámetros de consulta de `GET /v1/oracle-latam`."""
 
-    pais: Country = Field(default="AR", description="Código ISO del país. Solo 'AR' está soportado.")
-    indicador: Indicator = Field(
-        default="fx_arbitrage",
-        description="'fx_arbitrage' o 'p2p_spread'. Ambos devuelven el mismo bloque de datos.",
-    )
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"country": "AR"}]})
 
-    @field_validator("pais", mode="before")
-    @classmethod
-    def _normalize_country(cls, value: Any) -> Any:
-        return value.strip().upper() if isinstance(value, str) else value
-
-
-class FxArbitrageData(BaseModel):
-    fx_oficial: float
-    fx_blue: float
-    usdt_p2p_promedio: float
-    brecha_blue_porcentual: float
-    brecha_p2p_porcentual: float
-    ventana_arbitraje_detectada: bool
-    fuentes: list[str]
+    country: Country = Field(default="AR", description="País: 'AR' (Argentina), 'BR' (Brasil) o 'MX' (México).")
 
 
 class OracleLatamResponse(BaseModel):
-    request_id: str
+    country: Country
     timestamp_utc: datetime
-    pais: Country
-    indicador: Indicator
-    data: FxArbitrageData
-    billing: BillingInfo
+    official_rate_usd: float
+    parallel_or_crypto_rate_usd: float
+    spread_percentage: float
+    arbitrage_signal: ArbitrageSignal
+    data_signature_hash: str

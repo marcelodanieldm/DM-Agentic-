@@ -17,10 +17,12 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Any
 
 import httpx
 from fastapi import APIRouter, FastAPI, Header, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 
 from src.config import PROJECT_ROOT, Settings, get_settings
@@ -42,7 +44,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.1.0"
+SERVICE_VERSION = "1.2.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 
@@ -68,7 +70,8 @@ class RoutePrice:
 PRICING: dict[str, RoutePrice] = {
     "/v1/pre-trade": RoutePrice(usdc=Decimal("0.10"), credits=2),
     "/v1/audit-llm": RoutePrice(usdc=Decimal("0.03"), credits=1),
-    "/v1/oracle-latam": RoutePrice(usdc=Decimal("0.25"), credits=1),
+    "/v1/oracle-latam": RoutePrice(usdc=Decimal("0.15"), credits=3),
+    "/v1/tourism/china-adapt": RoutePrice(usdc=Decimal("0.20"), credits=4),
     "/v1/travel-bridge": RoutePrice(usdc=Decimal("0"), credits=0),
 }
 
@@ -336,6 +339,22 @@ async def _handle_resource_not_found(request: Request, exc: ResourceNotFoundErro
     return _error_response(request.state.request_id, 404, "not_found")
 
 
+def _json_safe(value: Any) -> Any:
+    """Reemplaza los números no finitos, que JSON no puede representar, por su texto."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+async def _handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Mismo formato que FastAPI; sin esto, un NaN en la entrada rompe la respuesta y termina en 500.
+    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(exc.errors()))})
+
+
 def _settle(ledger: Ledger, authorization: Authorization) -> str | None:
     """Ejecuta el cobro. Devuelve el código de error si no pudo liquidarse."""
     context = authorization.context
@@ -426,7 +445,8 @@ def _configure_logging() -> None:
 
 def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClient | None = None) -> FastAPI:
     from src import mcp_server, webhooks
-    from src.modules import audit_llm, oracle_latam, pre_trade, travel_bridge
+    from src.modules import audit_llm, oracle_latam, pre_trade, tourism, travel_bridge
+    from src.services.oracle_latam_service import QuoteCache
 
     settings = settings or get_settings()
     _configure_logging()
@@ -454,16 +474,18 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     app.state.ledger = ledger
     app.state.http_client = http_client
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
+    app.state.oracle_cache = QuoteCache()
     app.state.llms_txt = (PROJECT_ROOT / "llms.txt").read_text(encoding="utf-8")
 
     app.middleware("http")(_gateway_middleware)
     app.add_exception_handler(GatewayError, _handle_gateway_error)  # type: ignore[arg-type]
     app.add_exception_handler(UpstreamUnavailableError, _handle_upstream_unavailable)  # type: ignore[arg-type]
     app.add_exception_handler(ResourceNotFoundError, _handle_resource_not_found)  # type: ignore[arg-type]
+    app.add_exception_handler(RequestValidationError, _handle_validation_error)  # type: ignore[arg-type]
 
     app.include_router(system_router)
     app.include_router(mcp_server.router)
     app.include_router(webhooks.router)
-    for module in (pre_trade, audit_llm, oracle_latam, travel_bridge):
+    for module in (pre_trade, audit_llm, oracle_latam, tourism, travel_bridge):
         app.include_router(module.router)
     return app

@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Hub de servicios para agentes con cobro dual: micropagos x402 en USDC (Base y Solana) o créditos prepagos con X-API-Key.",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "paths": {
     "/": {
@@ -204,8 +204,8 @@
         "tags": [
           "Verticales"
         ],
-        "summary": "Auditor de respuestas LLM",
-        "description": "Evalúa si la respuesta de un LLM está respaldada por el contexto fuente. Cuesta 0.03 USDC vía x402 (`X-Payment-Tx`) o 1 crédito (`X-API-Key`). Solo se cobra si la respuesta es 200.",
+        "summary": "Auditor de alucinaciones y guardrails",
+        "description": "Evalúa si la respuesta de un agente está respaldada por su contexto fuente y libre de datos sensibles. Cuesta 0.03 USDC vía x402 (`X-Payment-Tx`) o 1 crédito (`X-API-Key`). Solo se cobra si la respuesta es 200.",
         "operationId": "audit_llm_v1_audit_llm_post",
         "parameters": [
           {
@@ -320,13 +320,140 @@
       }
     },
     "/v1/oracle-latam": {
+      "get": {
+        "tags": [
+          "Verticales"
+        ],
+        "summary": "Oráculo cambiario de Argentina, Brasil y México",
+        "description": "Devuelve la tasa oficial, la tasa cripto, la brecha porcentual y una señal de arbitraje. Los datos se guardan en caché durante 60 segundos. Cuesta 0.15 USDC vía x402 (`X-Payment-Tx`) o 3 créditos (`X-API-Key`). Solo se cobra si la respuesta es 200.",
+        "operationId": "oracle_latam_v1_oracle_latam_get",
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "AR",
+                "BR",
+                "MX"
+              ],
+              "type": "string",
+              "description": "País: 'AR' (Argentina), 'BR' (Brasil) o 'MX' (México).",
+              "default": "AR",
+              "title": "Country"
+            },
+            "description": "País: 'AR' (Argentina), 'BR' (Brasil) o 'MX' (México)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "API key prepaga.",
+              "title": "X-Api-Key"
+            },
+            "description": "API key prepaga."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OracleLatamResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key desconocida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Falta el pago, es inválido o no hay créditos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de peticiones excedido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Una fuente cambiaria o el nodo RPC no respondieron. No se cobra.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tourism/china-adapt": {
       "post": {
         "tags": [
           "Verticales"
         ],
-        "summary": "Oráculo cambiario de Argentina",
-        "description": "Devuelve la brecha entre el dólar oficial, el dólar blue y el precio P2P de USDT, con una bandera de ventana de arbitraje. Cuesta 0.25 USDC vía x402 (`X-Payment-Tx`) o 1 crédito (`X-API-Key`). Solo se cobra si la respuesta es 200.",
-        "operationId": "oracle_latam_v1_oracle_latam_post",
+        "summary": "Adaptación de una experiencia turística al mercado chino",
+        "description": "Genera título y ficha para Xiaohongshu en chino simplificado y un precio de venta sugerido en yuanes. Cuesta 0.20 USDC vía x402 (`X-Payment-Tx`) o 4 créditos (`X-API-Key`). Solo se cobra si la respuesta es 200.",
+        "operationId": "china_adapt_v1_tourism_china_adapt_post",
         "parameters": [
           {
             "name": "X-API-Key",
@@ -370,7 +497,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OracleLatamRequest"
+                "$ref": "#/components/schemas/ChinaAdaptRequest"
               }
             }
           }
@@ -381,7 +508,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OracleLatamResponse"
+                  "$ref": "#/components/schemas/ChinaAdaptResponse"
                 }
               }
             }
@@ -417,7 +544,7 @@
             }
           },
           "503": {
-            "description": "DolarApi, Binance P2P o el nodo RPC no respondieron. No se cobra.",
+            "description": "Gemini o el nodo RPC no respondieron. No se cobra.",
             "content": {
               "application/json": {
                 "schema": {
@@ -534,89 +661,87 @@
     "schemas": {
       "AuditLLMRequest": {
         "properties": {
-          "prompt_usuario": {
+          "prompt": {
             "type": "string",
             "maxLength": 4000,
             "minLength": 1,
-            "title": "Prompt Usuario",
+            "title": "Prompt",
             "description": "Pregunta original del usuario final."
           },
-          "contexto_fuente": {
+          "source_context": {
             "type": "string",
-            "maxLength": 20000,
+            "maxLength": 15000,
             "minLength": 1,
-            "title": "Contexto Fuente",
-            "description": "Documentos o datos reales contra los que se audita la respuesta."
+            "title": "Source Context",
+            "description": "Contexto fuente contra el que se audita la respuesta."
           },
-          "respuesta_generada": {
+          "generated_response": {
             "type": "string",
-            "maxLength": 8000,
+            "maxLength": 4000,
             "minLength": 1,
-            "title": "Respuesta Generada",
-            "description": "Respuesta producida por el agente que se quiere auditar."
+            "title": "Generated Response",
+            "description": "Respuesta generada por el agente que se quiere auditar."
+          },
+          "strict_pii_check": {
+            "type": "boolean",
+            "title": "Strict Pii Check",
+            "description": "Si es true, rechaza la respuesta cuando contiene emails, tarjetas, claves privadas o documentos fiscales.",
+            "default": true
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "prompt_usuario",
-          "contexto_fuente",
-          "respuesta_generada"
+          "prompt",
+          "source_context",
+          "generated_response"
         ],
         "title": "AuditLLMRequest",
         "examples": [
           {
-            "contexto_fuente": "Las devoluciones se aceptan dentro de los 30 días posteriores a la compra.",
-            "prompt_usuario": "¿Cuál es el plazo de devolución?",
-            "respuesta_generada": "El plazo de devolución es de 30 días desde la compra."
+            "generated_response": "El plazo de devolución es de 30 días desde la compra.",
+            "prompt": "¿Cuál es el plazo de devolución?",
+            "source_context": "Las devoluciones se aceptan dentro de los 30 días posteriores a la compra.",
+            "strict_pii_check": true
           }
         ]
       },
       "AuditLLMResponse": {
         "properties": {
-          "request_id": {
-            "type": "string",
-            "title": "Request Id"
-          },
-          "aprobado": {
+          "approved": {
             "type": "boolean",
-            "title": "Aprobado"
+            "title": "Approved"
           },
-          "score_confianza": {
+          "faithfulness_score": {
             "type": "number",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Score Confianza"
+            "title": "Faithfulness Score"
           },
-          "motivo_fallo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Motivo Fallo"
+          "pii_detected": {
+            "type": "boolean",
+            "title": "Pii Detected"
           },
-          "latencia_ms": {
+          "hallucination_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hallucination Flags"
+          },
+          "latency_ms": {
             "type": "integer",
             "minimum": 0.0,
-            "title": "Latencia Ms"
-          },
-          "motor": {
-            "type": "string",
-            "title": "Motor"
+            "title": "Latency Ms"
           }
         },
         "type": "object",
         "required": [
-          "request_id",
-          "aprobado",
-          "score_confianza",
-          "motivo_fallo",
-          "latencia_ms",
-          "motor"
+          "approved",
+          "faithfulness_score",
+          "pii_detected",
+          "hallucination_flags",
+          "latency_ms"
         ],
         "title": "AuditLLMResponse"
       },
@@ -647,6 +772,87 @@
           "credits_charged"
         ],
         "title": "BillingInfo"
+      },
+      "ChinaAdaptRequest": {
+        "properties": {
+          "experience_title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Experience Title",
+            "description": "Título de la experiencia."
+          },
+          "description_es_en": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Description Es En",
+            "description": "Descripción de la experiencia en español o inglés."
+          },
+          "net_price_usd": {
+            "type": "number",
+            "maximum": 1000000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Net Price Usd",
+            "description": "Precio neto en dólares, mayor que 0."
+          },
+          "destination_region": {
+            "type": "string",
+            "enum": [
+              "LATAM",
+              "USA",
+              "EUROPE",
+              "AFRICA"
+            ],
+            "title": "Destination Region",
+            "description": "Región del destino."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "experience_title",
+          "description_es_en",
+          "net_price_usd",
+          "destination_region"
+        ],
+        "title": "ChinaAdaptRequest",
+        "examples": [
+          {
+            "description_es_en": "Cuatro días con guía bilingüe y navegación frente al glaciar Perito Moreno.",
+            "destination_region": "LATAM",
+            "experience_title": "Expedición privada a glaciares de la Patagonia",
+            "net_price_usd": 1420.0
+          }
+        ]
+      },
+      "ChinaAdaptResponse": {
+        "properties": {
+          "title_zh_cn": {
+            "type": "string",
+            "title": "Title Zh Cn"
+          },
+          "xiaohongshu_copy_zh": {
+            "type": "string",
+            "title": "Xiaohongshu Copy Zh"
+          },
+          "suggested_retail_cny": {
+            "type": "number",
+            "title": "Suggested Retail Cny"
+          },
+          "alipay_wechat_ready": {
+            "type": "boolean",
+            "title": "Alipay Wechat Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title_zh_cn",
+          "xiaohongshu_copy_zh",
+          "suggested_retail_cny",
+          "alipay_wechat_ready"
+        ],
+        "title": "ChinaAdaptResponse"
       },
       "EndpointPrice": {
         "properties": {
@@ -693,52 +899,6 @@
           "request_id"
         ],
         "title": "ErrorResponse"
-      },
-      "FxArbitrageData": {
-        "properties": {
-          "fx_oficial": {
-            "type": "number",
-            "title": "Fx Oficial"
-          },
-          "fx_blue": {
-            "type": "number",
-            "title": "Fx Blue"
-          },
-          "usdt_p2p_promedio": {
-            "type": "number",
-            "title": "Usdt P2P Promedio"
-          },
-          "brecha_blue_porcentual": {
-            "type": "number",
-            "title": "Brecha Blue Porcentual"
-          },
-          "brecha_p2p_porcentual": {
-            "type": "number",
-            "title": "Brecha P2P Porcentual"
-          },
-          "ventana_arbitraje_detectada": {
-            "type": "boolean",
-            "title": "Ventana Arbitraje Detectada"
-          },
-          "fuentes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Fuentes"
-          }
-        },
-        "type": "object",
-        "required": [
-          "fx_oficial",
-          "fx_blue",
-          "usdt_p2p_promedio",
-          "brecha_blue_porcentual",
-          "brecha_p2p_porcentual",
-          "ventana_arbitraje_detectada",
-          "fuentes"
-        ],
-        "title": "FxArbitrageData"
       },
       "HTTPValidationError": {
         "properties": {
@@ -818,7 +978,10 @@
           },
           "method": {
             "type": "string",
-            "const": "POST",
+            "enum": [
+              "POST",
+              "GET"
+            ],
             "title": "Method"
           },
           "endpoint": {
@@ -879,75 +1042,57 @@
         ],
         "title": "McpToolsResponse"
       },
-      "OracleLatamRequest": {
-        "properties": {
-          "pais": {
-            "type": "string",
-            "const": "AR",
-            "title": "Pais",
-            "description": "Código ISO del país. Solo 'AR' está soportado.",
-            "default": "AR"
-          },
-          "indicador": {
-            "type": "string",
-            "enum": [
-              "fx_arbitrage",
-              "p2p_spread"
-            ],
-            "title": "Indicador",
-            "description": "'fx_arbitrage' o 'p2p_spread'. Ambos devuelven el mismo bloque de datos.",
-            "default": "fx_arbitrage"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "OracleLatamRequest",
-        "examples": [
-          {
-            "indicador": "fx_arbitrage",
-            "pais": "AR"
-          }
-        ]
-      },
       "OracleLatamResponse": {
         "properties": {
-          "request_id": {
+          "country": {
             "type": "string",
-            "title": "Request Id"
+            "enum": [
+              "AR",
+              "BR",
+              "MX"
+            ],
+            "title": "Country"
           },
           "timestamp_utc": {
             "type": "string",
             "format": "date-time",
             "title": "Timestamp Utc"
           },
-          "pais": {
-            "type": "string",
-            "const": "AR",
-            "title": "Pais"
+          "official_rate_usd": {
+            "type": "number",
+            "title": "Official Rate Usd"
           },
-          "indicador": {
+          "parallel_or_crypto_rate_usd": {
+            "type": "number",
+            "title": "Parallel Or Crypto Rate Usd"
+          },
+          "spread_percentage": {
+            "type": "number",
+            "title": "Spread Percentage"
+          },
+          "arbitrage_signal": {
             "type": "string",
             "enum": [
-              "fx_arbitrage",
-              "p2p_spread"
+              "HIGH_SPREAD",
+              "NEUTRAL",
+              "COMPRESSED"
             ],
-            "title": "Indicador"
+            "title": "Arbitrage Signal"
           },
-          "data": {
-            "$ref": "#/components/schemas/FxArbitrageData"
-          },
-          "billing": {
-            "$ref": "#/components/schemas/BillingInfo"
+          "data_signature_hash": {
+            "type": "string",
+            "title": "Data Signature Hash"
           }
         },
         "type": "object",
         "required": [
-          "request_id",
+          "country",
           "timestamp_utc",
-          "pais",
-          "indicador",
-          "data",
-          "billing"
+          "official_rate_usd",
+          "parallel_or_crypto_rate_usd",
+          "spread_percentage",
+          "arbitrage_signal",
+          "data_signature_hash"
         ],
         "title": "OracleLatamResponse"
       },

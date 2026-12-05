@@ -31,10 +31,12 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = Field(default=60, ge=1)
     database_path: str = "agentic_gateway.db"
     gemini_api_key: SecretStr = SecretStr("")
-    gemini_model: str = Field(default="gemini-flash-latest", pattern=r"^[A-Za-z0-9._-]+$")
+    gemini_model: str = Field(default="gemini-3.1-flash-lite", pattern=r"^[A-Za-z0-9._-]+$")
     gemini_base_url: str = "https://generativelanguage.googleapis.com"
     dolarapi_base_url: str = "https://dolarapi.com"
-    binance_p2p_base_url: str = "https://p2p.binance.com"
+    dolarapi_br_base_url: str = "https://br.dolarapi.com"
+    dolarapi_mx_base_url: str = "https://mx.dolarapi.com"
+    binance_spot_base_url: str = "https://data-api.binance.vision"
     lemon_squeezy_webhook_secret: SecretStr = SecretStr("")
 
 

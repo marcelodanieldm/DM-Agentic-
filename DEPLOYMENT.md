@@ -37,7 +37,13 @@ FORWARDED_ALLOW_IPS='*' uvicorn src.gateway:create_app --factory --host 0.0.0.0 
 
 `agentic_gateway_starter.py` is no longer deployed. Forwarded headers are trusted because the container publishes no ports and is reachable only through Traefik; the rate limiter needs them to see the real client IP.
 
-Settings are read from environment variables (see `specs/00-core-gateway.spec.md`, section 3.1). If `GEMINI_API_KEY` is empty, `/v1/audit-llm` uses its deterministic engine; if `LEMON_SQUEEZY_WEBHOOK_SECRET` is empty, `/webhooks/payment` answers `503`.
+Settings are read from environment variables (see `specs/00-core-gateway.spec.md`, section 3.1). If `GEMINI_API_KEY` is empty, `/v1/audit-llm` (except its local PII check) and `/v1/tourism/china-adapt` answer `503` without charging; if `LEMON_SQUEEZY_WEBHOOK_SECRET` is empty, `/webhooks/payment` answers `503`.
+
+`GEMINI_MODEL` defaults to `gemini-3.1-flash-lite` and `deploy.yml` does not override it. Google retires models by name: when that happens the two Gemini routes answer `503` until `GEMINI_MODEL` is changed. List the models your key can use with:
+
+```bash
+curl -s "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" -H "x-goog-api-key: $GEMINI_API_KEY" | grep '"name"'
+```
 
 ## Selling prepaid credits with Lemon Squeezy
 

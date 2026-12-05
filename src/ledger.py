@@ -38,17 +38,6 @@ _SCHEMA = (
     ON cobros(tx_ref)
     WHERE tx_ref IS NOT NULL AND tx_ref != ''
     """,
-    """
-    CREATE TABLE IF NOT EXISTS auditorias_llm (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        timestamp_utc TEXT NOT NULL,
-        request_id TEXT NOT NULL,
-        aprobado INTEGER NOT NULL,
-        score_confianza REAL NOT NULL,
-        motor TEXT NOT NULL,
-        latencia_ms INTEGER NOT NULL
-    )
-    """,
 )
 
 _KEY_PREFIX_LENGTH = 8
@@ -140,11 +129,3 @@ class Ledger:
                 (hash_api_key(api_key), api_key[:_KEY_PREFIX_LENGTH], client, credits, provider, now, now),
             )
             return cursor.rowcount == 1
-
-    def record_audit(self, *, request_id: str, approved: bool, score: float, engine: str, latency_ms: int) -> None:
-        with self._connection() as db:
-            db.execute(
-                "INSERT INTO auditorias_llm "
-                "(timestamp_utc, request_id, aprobado, score_confianza, motor, latencia_ms) VALUES (?, ?, ?, ?, ?, ?)",
-                (_now(), request_id, int(approved), score, engine, latency_ms),
-            )

@@ -14,8 +14,9 @@ BASE_URL es el origen que sirve este archivo.
 ## Endpoints
 
 - POST /v1/pre-trade — Escáner Pre-Trade. Precio: 0.10 USDC por llamada (base o solana) o 2 créditos. Herramienta MCP: `scan_pre_trade_risk`. Escanea un token con GoPlus Security y devuelve un veredicto `SAFE`, `CAUTION` o `REJECT` con las banderas de riesgo detectadas.
-- POST /v1/audit-llm — Auditor de respuestas LLM. Precio: 0.03 USDC por llamada (base o solana) o 1 crédito. Herramienta MCP: `audit_llm_response`. Indica si la respuesta de un LLM está respaldada por el contexto fuente.
-- POST /v1/oracle-latam — Oráculo cambiario de Argentina. Precio: 0.25 USDC por llamada (base o solana) o 1 crédito. Herramienta MCP: `get_latam_fx_oracle`. Devuelve la brecha entre el dólar oficial, el dólar blue y el precio P2P de USDT.
+- POST /v1/audit-llm — Auditor de alucinaciones y guardrails. Precio: 0.03 USDC por llamada (base o solana) o 1 crédito. Herramienta MCP: `audit_llm_response`. Indica si la respuesta de un agente está respaldada por su contexto fuente y libre de datos sensibles.
+- GET /v1/oracle-latam — Oráculo cambiario de Argentina, Brasil y México. Precio: 0.15 USDC por llamada (base o solana) o 3 créditos. Herramienta MCP: `get_latam_fx_oracle`. Devuelve la tasa oficial, la tasa cripto, la brecha y una señal de arbitraje.
+- POST /v1/tourism/china-adapt — Adaptación turística al mercado chino. Precio: 0.20 USDC por llamada (base o solana) o 4 créditos. Herramienta MCP: `adapt_tourism_for_china`. Genera título y ficha para Xiaohongshu en chino simplificado y un precio sugerido en yuanes.
 - POST /v1/travel-bridge — Catálogo turístico. Precio: Gratis, sin headers de pago. Herramienta MCP: `search_china_ready_travel`. Devuelve un catálogo fijo de paquetes con título en mandarín o español.
 
 ### POST /v1/pre-trade
@@ -51,44 +52,73 @@ Errores: 401 API key desconocida; 402 falta el pago, el comprobante es inválido
 
 ### POST /v1/audit-llm
 
-Entrada (JSON, sin campos adicionales, los tres obligatorios):
+Entrada (JSON, sin campos adicionales):
 
-- "prompt_usuario": pregunta original del usuario (hasta 4000 caracteres).
-- "contexto_fuente": documentos o datos reales de referencia (hasta 20000 caracteres).
-- "respuesta_generada": respuesta del agente que se quiere auditar (hasta 8000 caracteres).
+- "prompt": pregunta original del usuario (obligatorio, hasta 4000 caracteres).
+- "source_context": contexto fuente de referencia (obligatorio, hasta 15000 caracteres).
+- "generated_response": respuesta del agente que se quiere auditar (obligatorio, hasta 4000 caracteres).
+- "strict_pii_check": booleano, por defecto true.
 
-Salida 200: `aprobado` (booleano), `score_confianza` (0 a 1), `motivo_fallo` (texto o null), `motor`, `latencia_ms`, `request_id`.
+Salida 200: `approved` (booleano), `faithfulness_score` (0 a 1), `pii_detected` (booleano), `hallucination_flags` (lista de textos), `latency_ms`.
 
-`motor` indica quién auditó: `gemini:<modelo>` es un juez LLM; `determinista_sin_gemini_api_key` es una heurística de coincidencia de palabras.
+`approved` es verdadero solo si `faithfulness_score` es 0.80 o más y no se detectaron datos sensibles.
+
+Con `strict_pii_check` en true, si `generated_response` contiene un email, una tarjeta de crédito, una clave privada (`0x` + 64 hex) o un documento fiscal (CUIT, CPF, RFC, SSN), la respuesta es `approved: false`, `pii_detected: true`, `faithfulness_score: 0` y `hallucination_flags: ["pii_detected"]`, sin evaluar la fidelidad. Un hash de transacción tiene la misma forma que una clave privada y también se rechaza.
+
+La fidelidad la evalúa un modelo de lenguaje: el texto enviado se procesa en un servicio externo.
 
 ```
 curl -X POST "$BASE_URL/v1/audit-llm" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $API_KEY" \
-  -d '{"prompt_usuario": "¿Cuál es el plazo de devolución?", "contexto_fuente": "Las devoluciones se aceptan dentro de los 30 días posteriores a la compra.", "respuesta_generada": "El plazo de devolución es de 30 días."}'
+  -d '{"prompt": "¿Cuál es el plazo de devolución?", "source_context": "Las devoluciones se aceptan dentro de los 30 días posteriores a la compra.", "generated_response": "El plazo de devolución es de 30 días."}'
 ```
 
-Errores: 401, 402 y 429 como arriba; 422 entrada inválida; 503 el juez LLM o el nodo RPC no respondieron.
+Errores: 401, 402 y 429 como arriba; 422 entrada inválida; 503 el modelo o el nodo RPC no respondieron.
 
-### POST /v1/oracle-latam
+### GET /v1/oracle-latam
 
-Entrada (JSON, sin campos adicionales, ambos opcionales):
+Entrada (parámetro de consulta):
 
-- "pais": solo "AR" (valor por defecto).
-- "indicador": "fx_arbitrage" (por defecto) o "p2p_spread". Ambos devuelven el mismo bloque `data`.
+- country=AR (por defecto), country=BR o country=MX. En mayúsculas. No se aceptan otros parámetros.
 
-Salida 200: `data` con `fx_oficial`, `fx_blue`, `usdt_p2p_promedio` (pesos por unidad), `brecha_blue_porcentual`, `brecha_p2p_porcentual`, `ventana_arbitraje_detectada` y `fuentes`; además `pais`, `indicador`, `timestamp_utc`, `billing`, `request_id`.
+Salida 200: `country`, `timestamp_utc`, `official_rate_usd`, `parallel_or_crypto_rate_usd`, `spread_percentage`, `arbitrage_signal`, `data_signature_hash`.
 
-`ventana_arbitraje_detectada` es verdadero si alguna de las dos brechas es de 3 % o más. Es una señal estadística: no descuenta comisiones ni restricciones cambiarias.
+- Las dos tasas se expresan en moneda local por dólar. La tasa cripto es el dólar cripto de DolarApi para AR y el precio spot de USDT en Binance para BR y MX.
+- `spread_percentage` = (tasa cripto − tasa oficial) / tasa oficial × 100.
+- `arbitrage_signal`: `HIGH_SPREAD` si la brecha es mayor que 15; `COMPRESSED` si es menor que 3; `NEUTRAL` en los demás casos.
+- Los datos se guardan en caché 60 segundos por país; `timestamp_utc` indica cuándo se obtuvieron. Una respuesta servida desde caché se cobra igual.
+- `data_signature_hash` es el SHA-256 del JSON de los otros seis campos, con las claves en orden alfabético, sin espacios, las tasas como texto con 4 decimales, la brecha como texto con 2 decimales y la fecha tal como se devuelve. Es una suma de verificación, no una firma: no prueba el origen del dato.
 
 ```
-curl -X POST "$BASE_URL/v1/oracle-latam" \
+curl "$BASE_URL/v1/oracle-latam?country=AR" -H "X-API-Key: $API_KEY"
+```
+
+Errores: 401, 402 y 429 como arriba; 422 país no soportado o parámetro desconocido; 503 una fuente cambiaria o el nodo RPC no respondieron.
+
+### POST /v1/tourism/china-adapt
+
+Entrada (JSON, sin campos adicionales, todos obligatorios):
+
+- "experience_title": título de la experiencia (hasta 200 caracteres).
+- "description_es_en": descripción en español o inglés (hasta 4000 caracteres).
+- "net_price_usd": precio neto en dólares, mayor que 0.
+- "destination_region": "LATAM", "USA", "EUROPE" o "AFRICA".
+
+Salida 200: `title_zh_cn`, `xiaohongshu_copy_zh`, `suggested_retail_cny`, `alipay_wechat_ready`.
+
+- `suggested_retail_cny` = `net_price_usd` × 1.15 × 7.25, redondeado a 2 decimales. El tipo de cambio 7.25 es fijo: no sigue al mercado.
+- `alipay_wechat_ready` es verdadero si el título y la ficha contienen texto en chino. No indica que exista una integración de pago.
+- El título y la ficha los genera un modelo de lenguaje: el texto enviado se procesa en un servicio externo, y conviene revisarlos antes de publicarlos.
+
+```
+curl -X POST "$BASE_URL/v1/tourism/china-adapt" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $API_KEY" \
-  -d '{"pais": "AR", "indicador": "fx_arbitrage"}'
+  -d '{"experience_title": "Expedición privada a glaciares", "description_es_en": "Cuatro días con guía bilingüe frente al glaciar Perito Moreno.", "net_price_usd": 1420, "destination_region": "LATAM"}'
 ```
 
-Errores: 401, 402 y 429 como arriba; 422 país o indicador no soportado; 503 DolarApi, Binance P2P o el nodo RPC no respondieron.
+Errores: 401, 402 y 429 como arriba; 422 entrada inválida; 503 el modelo o el nodo RPC no respondieron.
 
 ### POST /v1/travel-bridge
 
@@ -113,6 +143,6 @@ Errores: 422 entrada inválida; 429 límite de peticiones.
 
 ## Descubrimiento
 
-- GET /mcp/tools — manifiesto de herramientas con `inputSchema`, precio y redes.
+- GET /mcp/tools — manifiesto de herramientas con `inputSchema`, método HTTP, precio y redes. Con método POST los argumentos van en el cuerpo JSON; con GET, como parámetros de consulta.
 - GET /openapi.json — contrato OpenAPI completo.
 - GET / — estado del servicio y tabla de precios.

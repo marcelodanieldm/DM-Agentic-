@@ -801,3 +801,24 @@ async def test_g27_unhandled_exception_returns_500_without_traceback(paid: PaidE
     assert "Traceback" not in response.text
     assert helpers.credits_of(paid.db_path) == 10
     assert helpers.charges(paid.db_path) == []
+
+
+@pytest.mark.parametrize("literal", [b"NaN", b"Infinity", b"-Infinity"])
+async def test_g33_non_finite_number_in_body_returns_422_not_500(paid: PaidEnv, literal: bytes) -> None:
+    application = paid.build()
+    helpers.seed_api_key(paid.db_path, credits=10)
+
+    async with make_client(application) as http:
+        response = await http.post(
+            PAID_ROUTE,
+            content=b'{"value": ' + literal + b"}",
+            headers={"X-API-Key": helpers.API_KEY, "Content-Type": "application/json"},
+        )
+
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert detail[0]["loc"] == ["body", "value"]
+    assert response.headers["X-Request-ID"]
+    assert paid.calls == 0
+    assert helpers.credits_of(paid.db_path) == 10
+    assert helpers.charges(paid.db_path) == []
