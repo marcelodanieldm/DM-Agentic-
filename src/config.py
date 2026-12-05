@@ -1,0 +1,43 @@
+"""Configuración del Hub, leída de variables de entorno y de `.env`."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+MAX_EXTERNAL_TIMEOUT_SECONDS = 5.0
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        str_strip_whitespace=True,
+    )
+
+    wallet_usdc_base: str = ""
+    wallet_usdc_solana: str = ""
+    base_rpc_url: str = "https://mainnet.base.org"
+    solana_rpc_url: str = "https://api.mainnet-beta.solana.com"
+    base_usdc_contract: str = "0x833589fCD6eDb6E08f4c7C32D4f71b54bda02913"
+    solana_usdc_mint: str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    goplus_base_url: str = "https://api.gopluslabs.io"
+    external_timeout_seconds: float = Field(default=5.0, gt=0, le=MAX_EXTERNAL_TIMEOUT_SECONDS)
+    rate_limit_per_minute: int = Field(default=60, ge=1)
+    database_path: str = "agentic_gateway.db"
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = Field(default="gemini-flash-latest", pattern=r"^[A-Za-z0-9._-]+$")
+    gemini_base_url: str = "https://generativelanguage.googleapis.com"
+    dolarapi_base_url: str = "https://dolarapi.com"
+    binance_p2p_base_url: str = "https://p2p.binance.com"
+    lemon_squeezy_webhook_secret: SecretStr = SecretStr("")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -27,3 +27,23 @@ docker inspect "$(docker ps -qf name=traefik | head -n 1)" --format '{{range $na
 ```
 
 Use that network name as `TRAEFIK_NETWORK`.
+
+## What the image runs
+
+The image contains only `src/` and `llms.txt` and starts the Core Gateway:
+
+```bash
+FORWARDED_ALLOW_IPS='*' uvicorn src.gateway:create_app --factory --host 0.0.0.0 --port 8000 --proxy-headers
+```
+
+`agentic_gateway_starter.py` is no longer deployed. Forwarded headers are trusted because the container publishes no ports and is reachable only through Traefik; the rate limiter needs them to see the real client IP.
+
+Settings are read from environment variables (see `specs/00-core-gateway.spec.md`, section 3.1). If `GEMINI_API_KEY` is empty, `/v1/audit-llm` uses its deterministic engine; if `LEMON_SQUEEZY_WEBHOOK_SECRET` is empty, `/webhooks/payment` answers `503`.
+
+The SQLite database is kept in the named volume `agentic-data`, mounted at `/data`; `docker-compose.yml` sets `DATABASE_PATH=/data/agentic_gateway.db`. The prepaid API keys and the record of already-used payment proofs survive a redeploy as long as the volume is not removed (`docker compose down -v` or deleting the project's volumes erases them). Back it up with:
+
+```bash
+docker run --rm -v dm-agentic_agentic-data:/data -v "$PWD":/backup alpine cp /data/agentic_gateway.db /backup/
+```
+
+The volume name carries the Compose project name as a prefix (`dm-agentic` in `deploy.yml`); confirm it with `docker volume ls`.

@@ -1,0 +1,1461 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DM Agentic Hub",
+    "description": "Hub de servicios para agentes con cobro dual: micropagos x402 en USDC (Base y Solana) o créditos prepagos con X-API-Key.",
+    "version": "1.1.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "Sistema"
+        ],
+        "summary": "Estado del servicio y precios",
+        "operationId": "health__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/llms.txt": {
+      "get": {
+        "tags": [
+          "Descubrimiento IA"
+        ],
+        "summary": "Guía de consumo para agentes de IA",
+        "operationId": "llms_txt_llms_txt_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mcp/tools": {
+      "get": {
+        "tags": [
+          "MCP"
+        ],
+        "summary": "Manifiesto de herramientas para agentes",
+        "operationId": "list_tools_mcp_tools_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpToolsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pre-trade": {
+      "post": {
+        "tags": [
+          "Verticales"
+        ],
+        "summary": "Escáner Pre-Trade de tokens (Base y Solana)",
+        "description": "Consulta GoPlus Security y devuelve un veredicto determinista SAFE, CAUTION o REJECT. Cuesta 0.10 USDC vía x402 (`X-Payment-Tx`) o 2 créditos (`X-API-Key`). Solo se cobra si la respuesta es 200.",
+        "operationId": "pre_trade_v1_pre_trade_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "API key prepaga.",
+              "title": "X-Api-Key"
+            },
+            "description": "API key prepaga."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreTradeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreTradeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key desconocida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Falta el pago, es inválido o no hay créditos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GoPlus no tiene datos del token. No se cobra.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de peticiones excedido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "GoPlus o el nodo RPC no respondieron. No se cobra.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit-llm": {
+      "post": {
+        "tags": [
+          "Verticales"
+        ],
+        "summary": "Auditor de respuestas LLM",
+        "description": "Evalúa si la respuesta de un LLM está respaldada por el contexto fuente. Cuesta 0.03 USDC vía x402 (`X-Payment-Tx`) o 1 crédito (`X-API-Key`). Solo se cobra si la respuesta es 200.",
+        "operationId": "audit_llm_v1_audit_llm_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "API key prepaga.",
+              "title": "X-Api-Key"
+            },
+            "description": "API key prepaga."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditLLMRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditLLMResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key desconocida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Falta el pago, es inválido o no hay créditos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de peticiones excedido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gemini o el nodo RPC no respondieron. No se cobra.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/oracle-latam": {
+      "post": {
+        "tags": [
+          "Verticales"
+        ],
+        "summary": "Oráculo cambiario de Argentina",
+        "description": "Devuelve la brecha entre el dólar oficial, el dólar blue y el precio P2P de USDT, con una bandera de ventana de arbitraje. Cuesta 0.25 USDC vía x402 (`X-Payment-Tx`) o 1 crédito (`X-API-Key`). Solo se cobra si la respuesta es 200.",
+        "operationId": "oracle_latam_v1_oracle_latam_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "API key prepaga.",
+              "title": "X-Api-Key"
+            },
+            "description": "API key prepaga."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OracleLatamRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OracleLatamResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "API key desconocida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Falta el pago, es inválido o no hay créditos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de peticiones excedido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DolarApi, Binance P2P o el nodo RPC no respondieron. No se cobra.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/travel-bridge": {
+      "post": {
+        "tags": [
+          "Verticales"
+        ],
+        "summary": "Catálogo turístico con títulos en mandarín",
+        "description": "Devuelve un catálogo fijo de paquetes turísticos con título en mandarín o español. Consulta gratuita: no requiere `X-Payment-Tx` ni `X-API-Key`.",
+        "operationId": "travel_bridge_v1_travel_bridge_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "API key prepaga.",
+              "title": "X-Api-Key"
+            },
+            "description": "API key prepaga."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TravelSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TravelSearchResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de peticiones excedido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuditLLMRequest": {
+        "properties": {
+          "prompt_usuario": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt Usuario",
+            "description": "Pregunta original del usuario final."
+          },
+          "contexto_fuente": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Contexto Fuente",
+            "description": "Documentos o datos reales contra los que se audita la respuesta."
+          },
+          "respuesta_generada": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Respuesta Generada",
+            "description": "Respuesta producida por el agente que se quiere auditar."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "prompt_usuario",
+          "contexto_fuente",
+          "respuesta_generada"
+        ],
+        "title": "AuditLLMRequest",
+        "examples": [
+          {
+            "contexto_fuente": "Las devoluciones se aceptan dentro de los 30 días posteriores a la compra.",
+            "prompt_usuario": "¿Cuál es el plazo de devolución?",
+            "respuesta_generada": "El plazo de devolución es de 30 días desde la compra."
+          }
+        ]
+      },
+      "AuditLLMResponse": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "aprobado": {
+            "type": "boolean",
+            "title": "Aprobado"
+          },
+          "score_confianza": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score Confianza"
+          },
+          "motivo_fallo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Fallo"
+          },
+          "latencia_ms": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Latencia Ms"
+          },
+          "motor": {
+            "type": "string",
+            "title": "Motor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "aprobado",
+          "score_confianza",
+          "motivo_fallo",
+          "latencia_ms",
+          "motor"
+        ],
+        "title": "AuditLLMResponse"
+      },
+      "BillingInfo": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "api_key_credits",
+              "x402_usdc",
+              "free"
+            ],
+            "title": "Method"
+          },
+          "amount_usdc": {
+            "type": "string",
+            "title": "Amount Usdc"
+          },
+          "credits_charged": {
+            "type": "integer",
+            "title": "Credits Charged"
+          }
+        },
+        "type": "object",
+        "required": [
+          "method",
+          "amount_usdc",
+          "credits_charged"
+        ],
+        "title": "BillingInfo"
+      },
+      "EndpointPrice": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "price_usdc": {
+            "type": "string",
+            "title": "Price Usdc"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "price_usdc",
+          "credits"
+        ],
+        "title": "EndpointPrice"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "title": "Error"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error",
+          "message",
+          "request_id"
+        ],
+        "title": "ErrorResponse"
+      },
+      "FxArbitrageData": {
+        "properties": {
+          "fx_oficial": {
+            "type": "number",
+            "title": "Fx Oficial"
+          },
+          "fx_blue": {
+            "type": "number",
+            "title": "Fx Blue"
+          },
+          "usdt_p2p_promedio": {
+            "type": "number",
+            "title": "Usdt P2P Promedio"
+          },
+          "brecha_blue_porcentual": {
+            "type": "number",
+            "title": "Brecha Blue Porcentual"
+          },
+          "brecha_p2p_porcentual": {
+            "type": "number",
+            "title": "Brecha P2P Porcentual"
+          },
+          "ventana_arbitraje_detectada": {
+            "type": "boolean",
+            "title": "Ventana Arbitraje Detectada"
+          },
+          "fuentes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fuentes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fx_oficial",
+          "fx_blue",
+          "usdt_p2p_promedio",
+          "brecha_blue_porcentual",
+          "brecha_p2p_porcentual",
+          "ventana_arbitraje_detectada",
+          "fuentes"
+        ],
+        "title": "FxArbitrageData"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "online",
+            "title": "Status",
+            "default": "online"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/EndpointPrice"
+            },
+            "type": "array",
+            "title": "Endpoints"
+          },
+          "mcp_manifest": {
+            "type": "string",
+            "title": "Mcp Manifest"
+          },
+          "llms_txt": {
+            "type": "string",
+            "title": "Llms Txt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service",
+          "version",
+          "timestamp",
+          "endpoints",
+          "mcp_manifest",
+          "llms_txt"
+        ],
+        "title": "HealthResponse"
+      },
+      "McpTool": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "inputSchema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Inputschema"
+          },
+          "method": {
+            "type": "string",
+            "const": "POST",
+            "title": "Method"
+          },
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "price_usdc": {
+            "type": "string",
+            "title": "Price Usdc"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "networks": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "base",
+                "solana"
+              ]
+            },
+            "type": "array",
+            "title": "Networks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "inputSchema",
+          "method",
+          "endpoint",
+          "price_usdc",
+          "credits",
+          "networks"
+        ],
+        "title": "McpTool"
+      },
+      "McpToolsResponse": {
+        "properties": {
+          "server_name": {
+            "type": "string",
+            "title": "Server Name"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/McpTool"
+            },
+            "type": "array",
+            "title": "Tools"
+          }
+        },
+        "type": "object",
+        "required": [
+          "server_name",
+          "tools"
+        ],
+        "title": "McpToolsResponse"
+      },
+      "OracleLatamRequest": {
+        "properties": {
+          "pais": {
+            "type": "string",
+            "const": "AR",
+            "title": "Pais",
+            "description": "Código ISO del país. Solo 'AR' está soportado.",
+            "default": "AR"
+          },
+          "indicador": {
+            "type": "string",
+            "enum": [
+              "fx_arbitrage",
+              "p2p_spread"
+            ],
+            "title": "Indicador",
+            "description": "'fx_arbitrage' o 'p2p_spread'. Ambos devuelven el mismo bloque de datos.",
+            "default": "fx_arbitrage"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "OracleLatamRequest",
+        "examples": [
+          {
+            "indicador": "fx_arbitrage",
+            "pais": "AR"
+          }
+        ]
+      },
+      "OracleLatamResponse": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "timestamp_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp Utc"
+          },
+          "pais": {
+            "type": "string",
+            "const": "AR",
+            "title": "Pais"
+          },
+          "indicador": {
+            "type": "string",
+            "enum": [
+              "fx_arbitrage",
+              "p2p_spread"
+            ],
+            "title": "Indicador"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FxArbitrageData"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "timestamp_utc",
+          "pais",
+          "indicador",
+          "data",
+          "billing"
+        ],
+        "title": "OracleLatamResponse"
+      },
+      "PaymentOption": {
+        "properties": {
+          "network": {
+            "type": "string",
+            "enum": [
+              "base",
+              "solana"
+            ],
+            "title": "Network"
+          },
+          "asset": {
+            "type": "string",
+            "const": "USDC",
+            "title": "Asset",
+            "default": "USDC"
+          },
+          "asset_address": {
+            "type": "string",
+            "title": "Asset Address"
+          },
+          "pay_to": {
+            "type": "string",
+            "title": "Pay To"
+          },
+          "amount_usdc": {
+            "type": "string",
+            "title": "Amount Usdc"
+          }
+        },
+        "type": "object",
+        "required": [
+          "network",
+          "asset_address",
+          "pay_to",
+          "amount_usdc"
+        ],
+        "title": "PaymentOption"
+      },
+      "PaymentRequiredResponse": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "title": "Error"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "protocol": {
+            "type": "string",
+            "const": "x402",
+            "title": "Protocol",
+            "default": "x402"
+          },
+          "currency": {
+            "type": "string",
+            "const": "USDC",
+            "title": "Currency",
+            "default": "USDC"
+          },
+          "amount_usdc": {
+            "type": "string",
+            "title": "Amount Usdc"
+          },
+          "credits_required": {
+            "type": "integer",
+            "title": "Credits Required"
+          },
+          "accepts": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentOption"
+            },
+            "type": "array",
+            "title": "Accepts"
+          },
+          "payment_header": {
+            "type": "string",
+            "const": "X-Payment-Tx",
+            "title": "Payment Header",
+            "default": "X-Payment-Tx"
+          },
+          "payment_header_format": {
+            "type": "string",
+            "const": "<network>:<tx_ref>",
+            "title": "Payment Header Format",
+            "default": "<network>:<tx_ref>"
+          },
+          "api_key_header": {
+            "type": "string",
+            "const": "X-API-Key",
+            "title": "Api Key Header",
+            "default": "X-API-Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error",
+          "message",
+          "request_id",
+          "amount_usdc",
+          "credits_required",
+          "accepts"
+        ],
+        "title": "PaymentRequiredResponse"
+      },
+      "PreTradeRequest": {
+        "properties": {
+          "network": {
+            "type": "string",
+            "enum": [
+              "base",
+              "solana"
+            ],
+            "title": "Network",
+            "description": "Red del token: 'base' o 'solana'."
+          },
+          "token_address": {
+            "type": "string",
+            "maxLength": 44,
+            "minLength": 32,
+            "title": "Token Address",
+            "description": "Dirección del token. En 'base': contrato EVM, 0x seguido de 40 caracteres hexadecimales. En 'solana': mint en base58 de 32 a 44 caracteres."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "network",
+          "token_address"
+        ],
+        "title": "PreTradeRequest",
+        "examples": [
+          {
+            "network": "base",
+            "token_address": "0x532f27101965dd16442E59d40670FaF5eBB142E4"
+          },
+          {
+            "network": "solana",
+            "token_address": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+          }
+        ]
+      },
+      "PreTradeResponse": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "base",
+              "solana"
+            ],
+            "title": "Network"
+          },
+          "token_address": {
+            "type": "string",
+            "title": "Token Address"
+          },
+          "token_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Name"
+          },
+          "token_symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Symbol"
+          },
+          "holder_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Count"
+          },
+          "total_supply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Supply"
+          },
+          "buy_tax_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buy Tax Pct"
+          },
+          "sell_tax_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sell Tax Pct"
+          },
+          "transfer_fee_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Fee Pct"
+          },
+          "trusted": {
+            "type": "boolean",
+            "title": "Trusted"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "SAFE",
+              "CAUTION",
+              "REJECT"
+            ],
+            "title": "Verdict"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/RiskFlag"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "source": {
+            "type": "string",
+            "const": "goplus",
+            "title": "Source",
+            "default": "goplus"
+          },
+          "scanned_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scanned At"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "network",
+          "token_address",
+          "token_name",
+          "token_symbol",
+          "holder_count",
+          "total_supply",
+          "buy_tax_pct",
+          "sell_tax_pct",
+          "transfer_fee_pct",
+          "trusted",
+          "verdict",
+          "flags",
+          "scanned_at",
+          "billing"
+        ],
+        "title": "PreTradeResponse"
+      },
+      "RiskFlag": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "HONEYPOT",
+              "CANNOT_BUY",
+              "CANNOT_SELL_ALL",
+              "HIGH_BUY_TAX",
+              "HIGH_SELL_TAX",
+              "OWNER_CAN_CHANGE_BALANCE",
+              "SELF_DESTRUCT",
+              "NOT_OPEN_SOURCE",
+              "PROXY_CONTRACT",
+              "MINTABLE",
+              "HIDDEN_OWNER",
+              "CAN_TAKE_BACK_OWNERSHIP",
+              "TRANSFER_PAUSABLE",
+              "BLACKLIST_FUNCTION",
+              "TAX_MODIFIABLE",
+              "NON_TRANSFERABLE",
+              "DEFAULT_ACCOUNT_FROZEN",
+              "HIGH_TRANSFER_FEE",
+              "BALANCE_MUTABLE",
+              "FREEZABLE",
+              "CLOSABLE",
+              "TRANSFER_FEE_UPGRADABLE",
+              "TRANSFER_HOOK"
+            ],
+            "title": "Code"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "warning"
+            ],
+            "title": "Severity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "severity"
+        ],
+        "title": "RiskFlag"
+      },
+      "TravelPackage": {
+        "properties": {
+          "id_paquete": {
+            "type": "string",
+            "title": "Id Paquete"
+          },
+          "destino": {
+            "type": "string",
+            "title": "Destino"
+          },
+          "titulo_localizado": {
+            "type": "string",
+            "title": "Titulo Localizado"
+          },
+          "precio_neto_usd": {
+            "type": "number",
+            "title": "Precio Neto Usd"
+          },
+          "comision_plataforma_pct": {
+            "type": "number",
+            "title": "Comision Plataforma Pct"
+          },
+          "metodos_pago_habilitados": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Metodos Pago Habilitados"
+          },
+          "cupos_disponibles": {
+            "type": "integer",
+            "title": "Cupos Disponibles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_paquete",
+          "destino",
+          "titulo_localizado",
+          "precio_neto_usd",
+          "comision_plataforma_pct",
+          "metodos_pago_habilitados",
+          "cupos_disponibles"
+        ],
+        "title": "TravelPackage"
+      },
+      "TravelSearchRequest": {
+        "properties": {
+          "destino": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Destino",
+            "description": "Destino buscado. Ej.: Patagonia, Kenia."
+          },
+          "idioma_salida": {
+            "type": "string",
+            "enum": [
+              "zh-CN",
+              "en",
+              "es"
+            ],
+            "title": "Idioma Salida",
+            "description": "Idioma del título: 'zh-CN' devuelve mandarín; 'en' y 'es' devuelven español.",
+            "default": "zh-CN"
+          },
+          "pasajeros": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Pasajeros",
+            "description": "Cantidad de pasajeros.",
+            "default": 2
+          },
+          "presupuesto_usd": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Presupuesto Usd",
+            "description": "Presupuesto total en dólares.",
+            "default": 1500.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "destino"
+        ],
+        "title": "TravelSearchRequest",
+        "examples": [
+          {
+            "destino": "Patagonia",
+            "idioma_salida": "zh-CN",
+            "pasajeros": 2,
+            "presupuesto_usd": 1500.0
+          }
+        ]
+      },
+      "TravelSearchResponse": {
+        "properties": {
+          "consulta": {
+            "$ref": "#/components/schemas/TravelSearchRequest"
+          },
+          "resultados": {
+            "items": {
+              "$ref": "#/components/schemas/TravelPackage"
+            },
+            "type": "array",
+            "title": "Resultados"
+          },
+          "nota_liquidacion": {
+            "type": "string",
+            "title": "Nota Liquidacion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "consulta",
+          "resultados",
+          "nota_liquidacion"
+        ],
+        "title": "TravelSearchResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

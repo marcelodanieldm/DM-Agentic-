@@ -5,6 +5,10 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      - DATABASE_PATH=/data/agentic_gateway.db
+    volumes:
+      - agentic-data:/data
     networks:
       - edge
     labels:
@@ -20,3 +24,6 @@ networks:
   edge:
     external: true
     name: ${TRAEFIK_NETWORK:-traefik}
+
+volumes:
+  agentic-data:

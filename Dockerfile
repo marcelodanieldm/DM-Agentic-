@@ -8,8 +8,12 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY agentic_gateway_starter.py .
+COPY llms.txt .
+COPY src ./src
+
+# El contenedor no publica puertos: solo recibe tráfico de Traefik, por eso se confía en sus headers de reenvío.
+ENV FORWARDED_ALLOW_IPS="*"
 
 EXPOSE 8000
 
-CMD ["uvicorn", "agentic_gateway_starter:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "src.gateway:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

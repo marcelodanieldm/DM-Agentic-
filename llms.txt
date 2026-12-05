@@ -1,0 +1,118 @@
+# DM Agentic Hub
+
+> Servicios de datos para agentes de IA con cobro por llamada. Dos formas de pago: micropago x402 en USDC (redes base y solana) o créditos prepagos con X-API-Key. Solo se cobra cuando la respuesta es 200.
+
+BASE_URL es el origen que sirve este archivo.
+
+## Cómo pagar
+
+- Sin credenciales, toda ruta monetizada responde `402 Payment Required` con un JSON que indica `amount_usdc`, `credits_required` y, en `accepts`, la billetera USDC (`pay_to`) de cada red.
+- x402: transfiera el importe exacto en USDC a `pay_to` y repita la llamada con el header `X-Payment-Tx: <network>:<tx_ref>`. Ejemplos: `X-Payment-Tx: base:0x<64 hex>` o `X-Payment-Tx: solana:<firma base58>`.
+- Créditos: envíe el header `X-API-Key: <su clave>`.
+- Cada comprobante sirve para una sola respuesta 200. Si la respuesta es 404, 422 o 503 no se consume y puede reutilizarse.
+
+## Endpoints
+
+- POST /v1/pre-trade — Escáner Pre-Trade. Precio: 0.10 USDC por llamada (base o solana) o 2 créditos. Herramienta MCP: `scan_pre_trade_risk`. Escanea un token con GoPlus Security y devuelve un veredicto `SAFE`, `CAUTION` o `REJECT` con las banderas de riesgo detectadas.
+- POST /v1/audit-llm — Auditor de respuestas LLM. Precio: 0.03 USDC por llamada (base o solana) o 1 crédito. Herramienta MCP: `audit_llm_response`. Indica si la respuesta de un LLM está respaldada por el contexto fuente.
+- POST /v1/oracle-latam — Oráculo cambiario de Argentina. Precio: 0.25 USDC por llamada (base o solana) o 1 crédito. Herramienta MCP: `get_latam_fx_oracle`. Devuelve la brecha entre el dólar oficial, el dólar blue y el precio P2P de USDT.
+- POST /v1/travel-bridge — Catálogo turístico. Precio: Gratis, sin headers de pago. Herramienta MCP: `search_china_ready_travel`. Devuelve un catálogo fijo de paquetes con título en mandarín o español.
+
+### POST /v1/pre-trade
+
+Entrada (JSON, sin campos adicionales):
+
+- "network": "base" o "solana".
+- "token_address": contrato EVM (`0x` + 40 hex) si la red es base; mint en base58 (32 a 44 caracteres) si es solana.
+
+Salida 200: `verdict`, `flags` (lista de `{code, severity}`), `trusted`, `token_name`, `token_symbol`, `holder_count`, `total_supply`, `buy_tax_pct` y `sell_tax_pct` (base), `transfer_fee_pct` (solana), `billing`, `request_id`, `scanned_at`.
+
+Veredicto: `REJECT` si hay alguna bandera `critical`; `CAUTION` si solo hay banderas `warning`; `SAFE` si no hay ninguna. En tokens que GoPlus marca como de confianza solo cuentan las banderas que impiden operar.
+
+Ejemplo con créditos:
+
+```
+curl -X POST "$BASE_URL/v1/pre-trade" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{"network": "base", "token_address": "0x532f27101965dd16442E59d40670FaF5eBB142E4"}'
+```
+
+Ejemplo con x402:
+
+```
+curl -X POST "$BASE_URL/v1/pre-trade" \
+  -H "Content-Type: application/json" \
+  -H "X-Payment-Tx: solana:$FIRMA_DE_LA_TRANSFERENCIA" \
+  -d '{"network": "solana", "token_address": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"}'
+```
+
+Errores: 401 API key desconocida; 402 falta el pago, el comprobante es inválido o ya fue usado, o no alcanzan los créditos; 404 GoPlus no tiene datos del token; 422 entrada inválida; 429 límite de peticiones; 503 GoPlus o el nodo RPC no respondieron.
+
+### POST /v1/audit-llm
+
+Entrada (JSON, sin campos adicionales, los tres obligatorios):
+
+- "prompt_usuario": pregunta original del usuario (hasta 4000 caracteres).
+- "contexto_fuente": documentos o datos reales de referencia (hasta 20000 caracteres).
+- "respuesta_generada": respuesta del agente que se quiere auditar (hasta 8000 caracteres).
+
+Salida 200: `aprobado` (booleano), `score_confianza` (0 a 1), `motivo_fallo` (texto o null), `motor`, `latencia_ms`, `request_id`.
+
+`motor` indica quién auditó: `gemini:<modelo>` es un juez LLM; `determinista_sin_gemini_api_key` es una heurística de coincidencia de palabras.
+
+```
+curl -X POST "$BASE_URL/v1/audit-llm" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{"prompt_usuario": "¿Cuál es el plazo de devolución?", "contexto_fuente": "Las devoluciones se aceptan dentro de los 30 días posteriores a la compra.", "respuesta_generada": "El plazo de devolución es de 30 días."}'
+```
+
+Errores: 401, 402 y 429 como arriba; 422 entrada inválida; 503 el juez LLM o el nodo RPC no respondieron.
+
+### POST /v1/oracle-latam
+
+Entrada (JSON, sin campos adicionales, ambos opcionales):
+
+- "pais": solo "AR" (valor por defecto).
+- "indicador": "fx_arbitrage" (por defecto) o "p2p_spread". Ambos devuelven el mismo bloque `data`.
+
+Salida 200: `data` con `fx_oficial`, `fx_blue`, `usdt_p2p_promedio` (pesos por unidad), `brecha_blue_porcentual`, `brecha_p2p_porcentual`, `ventana_arbitraje_detectada` y `fuentes`; además `pais`, `indicador`, `timestamp_utc`, `billing`, `request_id`.
+
+`ventana_arbitraje_detectada` es verdadero si alguna de las dos brechas es de 3 % o más. Es una señal estadística: no descuenta comisiones ni restricciones cambiarias.
+
+```
+curl -X POST "$BASE_URL/v1/oracle-latam" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{"pais": "AR", "indicador": "fx_arbitrage"}'
+```
+
+Errores: 401, 402 y 429 como arriba; 422 país o indicador no soportado; 503 DolarApi, Binance P2P o el nodo RPC no respondieron.
+
+### POST /v1/travel-bridge
+
+Entrada (JSON, sin campos adicionales):
+
+- "destino": texto obligatorio (hasta 120 caracteres).
+- "idioma_salida": "zh-CN" (por defecto), "en" o "es". Con "zh-CN" el título va en mandarín; con los otros dos, en español.
+- "pasajeros": entero de 1 a 20 (por defecto 2).
+- "presupuesto_usd": número mayor que 0 (por defecto 1500).
+
+Salida 200: `consulta` (eco de la entrada), `resultados` (lista de paquetes con `id_paquete`, `destino`, `titulo_localizado`, `precio_neto_usd`, `comision_plataforma_pct`, `metodos_pago_habilitados`, `cupos_disponibles`) y `nota_liquidacion`.
+
+El catálogo es fijo: `destino`, `pasajeros` y `presupuesto_usd` no filtran los resultados, y los cupos y precios no reflejan disponibilidad en vivo. No hay reserva en línea.
+
+```
+curl -X POST "$BASE_URL/v1/travel-bridge" \
+  -H "Content-Type: application/json" \
+  -d '{"destino": "Patagonia", "idioma_salida": "zh-CN"}'
+```
+
+Errores: 422 entrada inválida; 429 límite de peticiones.
+
+## Descubrimiento
+
+- GET /mcp/tools — manifiesto de herramientas con `inputSchema`, precio y redes.
+- GET /openapi.json — contrato OpenAPI completo.
+- GET / — estado del servicio y tabla de precios.
