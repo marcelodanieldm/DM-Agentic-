@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import secrets
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -52,8 +51,7 @@ _SCHEMA = (
     """,
 )
 
-API_KEY_PREFIX = "sk_live_"
-_KEY_PREFIX_LENGTH = 12
+_KEY_PREFIX_LENGTH = 8
 
 _INSERT_CHARGE = (
     "INSERT INTO cobros (timestamp_utc, ruta, metodo, cliente, pagado_usd, tx_ref) VALUES (?, ?, ?, ?, ?, ?)"
@@ -131,17 +129,17 @@ class Ledger:
             return False
         return True
 
-    def create_api_key(self, *, client: str, credits: int, provider: str) -> str:
-        """Da de alta una API key y devuelve su valor en claro, que no se guarda ni debe registrarse."""
-        api_key = API_KEY_PREFIX + secrets.token_hex(16)
+    def register_api_key(self, *, api_key: str, client: str, credits: int, provider: str) -> bool:
+        """Da de alta una API key emitida por un tercero. False si ya existía; en ese caso no cambia el saldo."""
         now = _now()
         with self._connection() as db:
-            db.execute(
-                "INSERT INTO api_keys (key_hash, key_prefix, cliente, creditos, provider, created_at, updated_at) "
+            cursor = db.execute(
+                "INSERT OR IGNORE INTO api_keys "
+                "(key_hash, key_prefix, cliente, creditos, provider, created_at, updated_at) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (hash_api_key(api_key), api_key[:_KEY_PREFIX_LENGTH], client, credits, provider, now, now),
             )
-        return api_key
+            return cursor.rowcount == 1
 
     def record_audit(self, *, request_id: str, approved: bool, score: float, engine: str, latency_ms: int) -> None:
         with self._connection() as db:

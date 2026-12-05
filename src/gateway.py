@@ -87,7 +87,7 @@ _MESSAGES: dict[str, str] = {
     "upstream_unavailable": "La fuente externa no respondió. No se realizó ningún cobro; reintente.",
     "webhook_not_configured": "El webhook de pagos no está configurado.",
     "invalid_signature": "La firma del webhook falta o no es válida.",
-    "invalid_payload": "El cuerpo del webhook no es un objeto JSON.",
+    "invalid_payload": "El cuerpo del webhook no tiene el formato esperado.",
 }
 
 _BASE_TX_HASH = re.compile(r"0x[0-9a-fA-F]{64}")

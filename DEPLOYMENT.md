@@ -39,6 +39,17 @@ FORWARDED_ALLOW_IPS='*' uvicorn src.gateway:create_app --factory --host 0.0.0.0 
 
 Settings are read from environment variables (see `specs/00-core-gateway.spec.md`, section 3.1). If `GEMINI_API_KEY` is empty, `/v1/audit-llm` uses its deterministic engine; if `LEMON_SQUEEZY_WEBHOOK_SECRET` is empty, `/webhooks/payment` answers `503`.
 
+## Selling prepaid credits with Lemon Squeezy
+
+The buyer's API key is the license key that Lemon Squeezy issues and shows on the receipt; the gateway registers it with 1000 credits when it receives the `license_key_created` webhook (see `specs/05-fiat-webhook.spec.md`).
+
+1. In the product, enable license key generation.
+2. Create a webhook pointing to `https://agentic.dmglobal.tech/webhooks/payment`, subscribed to `license_key_created`, with a signing secret of your choice.
+3. Store that same signing secret as the `LEMON_SQUEEZY_WEBHOOK_SECRET` repository secret and redeploy.
+4. Buy the product in test mode and call a paid route with `X-API-Key: <license key>`. A test purchase grants real credits.
+
+Refunds and disabled licenses do not revoke credits, and each purchase creates a separate key instead of topping up an existing one.
+
 The SQLite database is kept in the named volume `agentic-data`, mounted at `/data`; `docker-compose.yml` sets `DATABASE_PATH=/data/agentic_gateway.db`. The prepaid API keys and the record of already-used payment proofs survive a redeploy as long as the volume is not removed (`docker compose down -v` or deleting the project's volumes erases them). Back it up with:
 
 ```bash

@@ -1,6 +1,7 @@
 """Webhook de pagos fiat de Lemon Squeezy (specs/05-fiat-webhook.spec.md).
 
 Pertenece a la capa de cobro del Core Gateway: da de alta API keys con créditos.
+La API key es la license key que Lemon Squeezy emite y entrega al comprador.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -18,11 +20,13 @@ from src.schemas.webhooks import FiatWebhookResponse
 
 ROUTE = "/webhooks/payment"
 PROVIDER = "lemon_squeezy"
-CREDIT_EVENTS = frozenset({"order_created", "subscription_created"})
-CREDITS_PER_ORDER = 1000
+CREDIT_EVENT = "license_key_created"
+CREDITS_PER_LICENSE = 1000
+REVOKED_STATUSES = frozenset({"expired", "disabled"})
+LICENSE_KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{20,128}")
 DEFAULT_CLIENT = "Fiat_Customer"
 MAX_CLIENT_LENGTH = 254
-DELIVERY_NOTE = "Pendiente de proveedor de email."
+DELIVERY_NOTE = "La API key es la license key que Lemon Squeezy entrega al comprador."
 
 logger = logging.getLogger("dm_agentic.webhooks")
 
@@ -40,12 +44,6 @@ def _mapping(value: Any) -> dict[str, Any]:
 
 def _text(value: Any) -> str:
     return value.strip() if isinstance(value, str) else ""
-
-
-def _client_name(payload: dict[str, Any]) -> str:
-    attributes = _mapping(_mapping(payload.get("data")).get("attributes"))
-    email = _text(attributes.get("user_email")) or _text(_mapping(attributes.get("first_order_item")).get("user_email"))
-    return (email or DEFAULT_CLIENT)[:MAX_CLIENT_LENGTH]
 
 
 @router.post(ROUTE, response_model=FiatWebhookResponse, include_in_schema=False)
@@ -66,19 +64,31 @@ async def lemon_squeezy_webhook(request: Request) -> FiatWebhookResponse:
         raise GatewayError(400, "invalid_payload")
 
     event = _text(_mapping(payload.get("meta")).get("event_name"))
-    if event not in CREDIT_EVENTS:
-        return FiatWebhookResponse(procesado=False, event=event)
+    ignored = FiatWebhookResponse(procesado=False, event=event)
+    if event != CREDIT_EVENT:
+        return ignored
 
-    # El valor en claro de la clave se descarta: no hay proveedor de email para entregarla (spec 05, 4.4).
-    request.app.state.ledger.create_api_key(
-        client=_client_name(payload),
-        credits=CREDITS_PER_ORDER,
+    attributes = _mapping(_mapping(payload.get("data")).get("attributes"))
+    if attributes.get("disabled") is True or _text(attributes.get("status")).lower() in REVOKED_STATUSES:
+        return ignored
+
+    license_key = _text(attributes.get("key"))
+    if not LICENSE_KEY_PATTERN.fullmatch(license_key):
+        raise GatewayError(400, "invalid_payload")
+
+    registered = request.app.state.ledger.register_api_key(
+        api_key=license_key,
+        client=(_text(attributes.get("user_email")) or DEFAULT_CLIENT)[:MAX_CLIENT_LENGTH],
+        credits=CREDITS_PER_LICENSE,
         provider=PROVIDER,
     )
+    if not registered:
+        return ignored
+
     logger.info(
-        "request_id=%s pago fiat confirmado event=%s creditos=%d",
+        "request_id=%s license key dada de alta event=%s creditos=%d",
         request.state.request_id,
         event,
-        CREDITS_PER_ORDER,
+        CREDITS_PER_LICENSE,
     )
-    return FiatWebhookResponse(procesado=True, event=event, creditos=CREDITS_PER_ORDER, entrega=DELIVERY_NOTE)
+    return FiatWebhookResponse(procesado=True, event=event, creditos=CREDITS_PER_LICENSE, entrega=DELIVERY_NOTE)
