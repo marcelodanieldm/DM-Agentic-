@@ -4,8 +4,8 @@
 
 | Campo | Valor |
 |---|---|
-| Alcance | `GET /ready`, `/staff`, `/kya`, `/travel`, `/publishers` y `/localize`, cada una con `/es` y `/pt` (HTML, fuera de OpenAPI) |
-| Versión | 1.2.0 |
+| Alcance | `GET /ready`, `/staff`, `/kya`, `/travel`, `/publishers`, `/localize` y `/spend`, cada una con `/es` y `/pt` (HTML, fuera de OpenAPI) |
+| Versión | 1.3.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | Specs 06 (excepción de páginas de servicio humano), 14 (estilo de /qa), 16 (chequeo) |
 | Versión del servicio | Sin cambio de contrato de API |
@@ -20,6 +20,7 @@
 - `/kya` (puesto 12, spec 18): pago por consulta 0,08 USD; Plan comercio 49 USD por mes (hasta 1.000 consultas y vigilancia de hasta 10 agentes); Integración 450 USD.
 - `/travel` (puesto 13, spec 20): pago por revisión 0,03 USD; Agente de reservas 600 USD pago único (agente conectado al catálogo o proveedores, topes, aprobación por WhatsApp); Operación 49 USD por mes (hasta 2.000 revisiones e informe mensual).
 - `/publishers` (puesto 14, spec 15 sección 4): kit abierto 0 USD; Puesta en marcha 350 USD; Informe 19 USD por mes.
+- `/spend` (spec 22): pago por revisión 0,01 USD; Equipo 49 USD por mes (hasta 20 agentes y 10.000 revisiones); Integración 600 USD.
 - `/localize` (puesto 15, spec 21): pago por consulta 0,03 USD (hasta 20 textos); Catálogo 150 USD (hasta 500 productos en 3 idiomas con revisión humana de lo marcado); Actualizaciones 29 USD por mes (hasta 200 textos).
 
 ## 3. Contacto
@@ -28,6 +29,6 @@ Un formulario de Jotform «Pedir propuesta» por idioma, compartido por todas la
 
 ## 4. Criterios de Aceptación
 
-- [ ] **AC-01** Las dieciocho rutas responden 200 HTML con `lang` `en`, `es` o `pt-BR`, los precios de la sección 2 y enlaces a los otros dos idiomas.
+- [ ] **AC-01** Las veintiuna rutas responden 200 HTML con `lang` `en`, `es` o `pt-BR`, los precios de la sección 2 y enlaces a los otros dos idiomas.
 - [ ] **AC-02** Cada idioma enlaza su propio formulario; con un enlace vacío o `javascript:` no hay botón.
 - [ ] **AC-03** `/staff` muestra los ocho roles; ninguna ruta figura en OpenAPI; la landing enlaza todas las páginas desde la sección «For businesses» (`#business`), y el menú superior queda en cinco enlaces.

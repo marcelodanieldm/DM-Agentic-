@@ -95,6 +95,26 @@ export const OFFERINGS = {
       return null;
     },
   },
+  check_spend: {
+    priceUsdc: 0.01,
+    route: "/v1/spend/check",
+    keys: ["agent_id", "amount_usd", "merchant"],
+    optional: ["category", "policy", "human_approved", "spent_today_usd", "spent_month_usd", "summary_language"],
+    validate(req) {
+      if (typeof req.agent_id !== "string" || !/^[A-Za-z0-9_.:-]{1,64}$/.test(req.agent_id)) {
+        return "agent_id must be 1-64 letters, digits or _ . : -";
+      }
+      if (typeof req.amount_usd !== "number" || !(req.amount_usd > 0)) return "amount_usd must be a number > 0";
+      if (typeof req.merchant !== "string" || !DOMAIN.test(req.merchant.trim())) {
+        return "merchant must be a domain such as example.com";
+      }
+      if (req.policy !== undefined && !isObject(req.policy)) return "policy must be a JSON object";
+      for (const k of ["spent_today_usd", "spent_month_usd"]) {
+        if (req[k] !== undefined && !(typeof req[k] === "number" && req[k] >= 0)) return `${k} must be a number >= 0`;
+      }
+      return null;
+    },
+  },
   localize_for_agents: {
     priceUsdc: 0.03,
     route: "/v1/localize",

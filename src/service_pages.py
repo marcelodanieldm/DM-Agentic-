@@ -5,6 +5,7 @@
 - /kya, /kya/es, /kya/pt: conoce a tu agente (puesto 12).
 - /travel, /publishers, /localize (y /es, /pt): reservas que pagan con reglas, pago por lectura y traducción
   para agentes (puestos 13, 14 y 15).
+- /spend (y /es, /pt): límites de gasto para agentes que compran (spec 22).
 """
 
 from __future__ import annotations
@@ -733,8 +734,117 @@ LOCALIZE = {
     },
 }
 
+SPEND = {
+    "en": {
+        "title": "Spending limits for AI agents · Approve, ask or block every payment",
+        "tag": "Spending limits",
+        "eyebrow": "For wallets, fintechs and companies whose agents buy",
+        "h1": "Let your agents buy, <span class=\"mark\">within your limits</span>.",
+        "lead": "Agents now pay for ads, software, supplies and travel. Before every payment, one call checks your "
+                "limits per agent, day, month, category and team, and answers approve, ask a person or block, with "
+                "the reasons.",
+        "cta": "Talk to us",
+        "fine": "From 0.01 USD per checked payment. DM Global never holds your money: we only say yes, ask or no.",
+        "what_h": "What it checks before every payment",
+        "what": [
+            ("Per payment", "Small payments go through; larger ones ask a person; very large ones stop."),
+            ("Per day and month", "Running totals for each agent, so no agent overspends its budget."),
+            ("Per category", "Separate limits for ads, travel, software or whatever you buy."),
+            ("Per team", "One monthly ceiling for all your agents together."),
+            ("Sellers", "Pay only the sellers on your list, never the ones you block, and ask on the first payment."),
+            ("Approval on WhatsApp", "One short message with the reasons. A person answers YES and the agent pays."),
+        ],
+        "plans": [
+            ("Pay per check", "0.01", "USD / check", "No contract.", ["API and MCP tool",
+             "Approve, ask a person or block, with reasons", "Free spending summary per agent"]),
+            ("Team", "49", "USD / month", "Cancel any time.", ["Up to 20 agents and 10,000 checks a month",
+             "Monthly spending report", "Your rules set up with you"]),
+            ("Integration", "600", "USD", "One time.", ["Connected to your wallet, app or purchase flow",
+             "Approvals by WhatsApp", "Tests with real payments before going live"]),
+        ],
+        "how": [
+            ("Rules", "We agree on limits per payment, agent, category and team, and the sellers you trust."),
+            ("Connect", "Your agent calls the check before each payment, through the API or MCP."),
+            ("Approve", "What needs a person arrives on WhatsApp with the reasons. Everything else flows."),
+            ("Report", "Each month you see what each agent spent, where, and what was stopped."),
+        ],
+        "contact_p": "Tell us what your agents buy and how many you run. We reply within one business day.",
+    },
+    "es": {
+        "title": "Límites de gasto para agentes de IA · Aprobar, preguntar o frenar cada pago",
+        "tag": "Límites de gasto",
+        "eyebrow": "Para billeteras, fintechs y empresas cuyos agentes compran",
+        "h1": "Que tus agentes compren, <span class=\"mark\">dentro de tus límites</span>.",
+        "lead": "Los agentes ya pagan publicidad, software, insumos y viajes. Antes de cada pago, una consulta revisa "
+                "tus límites por agente, día, mes, categoría y equipo, y responde aprobar, preguntar a una persona o "
+                "frenar, con los motivos.",
+        "cta": "Hablemos",
+        "fine": "Desde 0,01 USD por pago revisado. DM Global nunca toca tu dinero: solo dice sí, pregunta o no.",
+        "what_h": "Qué revisa antes de cada pago",
+        "what": [
+            ("Por pago", "Los pagos chicos pasan; los más grandes preguntan a una persona; los muy grandes se frenan."),
+            ("Por día y por mes", "Lleva la cuenta de cada agente para que ninguno se pase de su presupuesto."),
+            ("Por categoría", "Límites separados para publicidad, viajes, software o lo que compres."),
+            ("Por equipo", "Un tope mensual para todos tus agentes juntos."),
+            ("Proveedores", "Solo paga a los de tu lista, nunca a los que bloqueas, y pregunta en el primer pago."),
+            ("Aprobación por WhatsApp", "Un mensaje corto con los motivos. Una persona responde SÍ y el agente paga."),
+        ],
+        "plans": [
+            ("Pago por revisión", "0,01", "USD / revisión", "Sin contrato.", ["API y herramienta MCP",
+             "Aprobar, preguntar o frenar, con motivos", "Resumen de gasto por agente, gratis"]),
+            ("Equipo", "49", "USD / mes", "Cancelas cuando quieras.", ["Hasta 20 agentes y 10.000 revisiones al mes",
+             "Informe mensual de gastos", "Tus reglas armadas contigo"]),
+            ("Integración", "600", "USD", "Pago único.", ["Conectado a tu billetera, app o flujo de compras",
+             "Aprobaciones por WhatsApp", "Pruebas con pagos reales antes de salir"]),
+        ],
+        "how": [
+            ("Reglas", "Acordamos límites por pago, agente, categoría y equipo, y los proveedores de confianza."),
+            ("Conexión", "Tu agente consulta antes de cada pago, por API o MCP."),
+            ("Aprobación", "Lo que necesita a una persona llega por WhatsApp con los motivos. Lo demás sigue solo."),
+            ("Informe", "Cada mes ves cuánto gastó cada agente, dónde, y qué se frenó."),
+        ],
+        "contact_p": "Cuéntanos qué compran tus agentes y cuántos tienes. Te respondemos en un día hábil.",
+    },
+    "pt": {
+        "title": "Limites de gasto para agentes de IA · Aprovar, perguntar ou barrar cada pagamento",
+        "tag": "Limites de gasto",
+        "eyebrow": "Para carteiras, fintechs e empresas cujos agentes compram",
+        "h1": "Deixe seus agentes comprarem, <span class=\"mark\">dentro dos seus limites</span>.",
+        "lead": "Os agentes já pagam anúncios, software, insumos e viagens. Antes de cada pagamento, uma consulta "
+                "confere seus limites por agente, dia, mês, categoria e equipe, e responde aprovar, perguntar a uma "
+                "pessoa ou barrar, com os motivos.",
+        "cta": "Vamos conversar",
+        "fine": "A partir de 0,01 USD por pagamento revisado. A DM Global nunca toca no seu dinheiro: só diz sim, "
+                "pergunta ou não.",
+        "what_h": "O que ele confere antes de cada pagamento",
+        "what": [
+            ("Por pagamento", "Pagamentos pequenos passam; os maiores perguntam a uma pessoa; os muito grandes param."),
+            ("Por dia e por mês", "Acompanha o total de cada agente para nenhum passar do orçamento."),
+            ("Por categoria", "Limites separados para anúncios, viagens, software ou o que você compra."),
+            ("Por equipe", "Um teto mensal para todos os seus agentes juntos."),
+            ("Fornecedores", "Só paga os da sua lista, nunca os bloqueados, e pergunta no primeiro pagamento."),
+            ("Aprovação no WhatsApp", "Uma mensagem curta com os motivos. Uma pessoa responde SIM e o agente paga."),
+        ],
+        "plans": [
+            ("Pagamento por revisão", "0,01", "USD / revisão", "Sem contrato.", ["API e ferramenta MCP",
+             "Aprovar, perguntar ou barrar, com motivos", "Resumo de gasto por agente, grátis"]),
+            ("Equipe", "49", "USD / mês", "Cancele quando quiser.", ["Até 20 agentes e 10.000 revisões por mês",
+             "Relatório mensal de gastos", "Suas regras montadas com você"]),
+            ("Integração", "600", "USD", "Pagamento único.", ["Conectado à sua carteira, app ou fluxo de compras",
+             "Aprovações pelo WhatsApp", "Testes com pagamentos reais antes de entrar no ar"]),
+        ],
+        "how": [
+            ("Regras", "Combinamos limites por pagamento, agente, categoria e equipe, e os fornecedores de confiança."),
+            ("Conexão", "Seu agente consulta antes de cada pagamento, por API ou MCP."),
+            ("Aprovação", "O que precisa de uma pessoa chega no WhatsApp com os motivos. O resto segue sozinho."),
+            ("Relatório", "Todo mês você vê quanto cada agente gastou, onde, e o que foi barrado."),
+        ],
+        "contact_p": "Conte o que seus agentes compram e quantos você tem. Respondemos em um dia útil.",
+    },
+}
+
 PAGES = {"ready": READY, "staff": STAFF, "kya": KYA, "travel": TRAVEL, "publishers": PUBLISHERS,
-         "localize": LOCALIZE}
+         "localize": LOCALIZE, "spend": SPEND}
 
 
 def render(page: str, lang: str, contact_url: str) -> str:

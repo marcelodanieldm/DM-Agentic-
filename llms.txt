@@ -23,6 +23,7 @@ BASE_URL is the origin that serves this file.
 - POST /v1/kya — Know Your Agent. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `know_your_agent`. ALLOW, REVIEW or BLOCK an AI agent before it pays, with reasons.
 - POST /v1/watches — Watch a token or an ERC-8004 agent and get a signed webhook when it changes. Price: 100 credits per watch every 30 days (X-API-Key only). Also GET /v1/watches and DELETE /v1/watches/{id}.
 - POST /v1/travel/booking-guard — Travel booking guard. Price: 0.03 USDC per call (base or solana) or 1 credit. MCP tool: `check_travel_booking`. APPROVE, ASK_HUMAN or BLOCK before your agent pays a booking, with reasons and an approval message.
+- POST /v1/spend/check — Spending limits for agents. Price: 0.01 USDC per call (base or solana) or 1 credit. MCP tool: `check_spend`. APPROVE, ASK_HUMAN or BLOCK before an agent pays, with running totals per agent when you use X-API-Key. Also GET /v1/spend/summary (free, X-API-Key only).
 - POST /v1/localize — Translation for agents. Price: 0.03 USDC per call (base or solana) or 1 credit. MCP tool: `localize_for_agents`. Up to 20 texts into en, es, pt or zh, with numbers, prices, links and glossary terms checked.
 - POST /v1/agent-ready — Agent-ready website check. Price: 0.10 USDC per call (base or solana) or 2 credits. MCP tool: `check_agent_ready_site`. Scores how ready a store, travel or docs site is for AI agents (0-100) with a fix for each gap.
 - POST /v1/latam/counterparty — Counterparty check for LatAm, China and India. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `check_latam_counterparty`. Tax id, business day and dollar rates (ECB reference rate for CN and IN) in one call, with a SHA-256 checksum.
@@ -251,6 +252,29 @@ curl -X POST "$BASE_URL/v1/travel/booking-guard" \
   -H "X-API-Key: $API_KEY" \
   -d '{"kind": "hotel", "merchant": "example-hotel.com", "amount_usd": 420, "check_in": "2027-03-10", "check_out": "2027-03-13", "refundable": true}'
 ```
+
+Errors: 401, 402 and 429 as above; 422 invalid input.
+
+### POST /v1/spend/check
+
+Input (JSON, no extra fields): "agent_id" (your name for the agent), "amount_usd", "merchant" (seller domain), optional "category" (default "other"), "policy", "human_approved" (default false), "record" (default true), "payment_ref", "spent_today_usd" and "spent_month_usd" (used without X-API-Key), "summary_language" (en, es or pt).
+
+Policy (all optional): "auto_approve_up_to_usd" (default 50), "block_above_usd" (default 1000), "daily_limit_usd", "monthly_limit_usd", "team_monthly_limit_usd", "category_monthly_limits_usd" ({"ads": 500}), "allowed_merchants", "blocked_merchants", "allowed_categories", "blocked_categories", "ask_on_new_merchant" (default false).
+
+Rules: BLOCK for a blocked seller or category, an amount above `block_above_usd`, or a payment that would pass a daily, monthly, category or team limit. Otherwise, unless `human_approved` is true, ASK_HUMAN above `auto_approve_up_to_usd`, for a seller or category outside the allowed lists, or for the first payment to a seller when `ask_on_new_merchant` is true. Otherwise APPROVE.
+
+State: with X-API-Key the Hub keeps totals per agent (UTC day and month) and records APPROVE payments when `record` is true; the same `payment_ref` is never counted twice. With x402 nothing is stored: send what the agent already spent.
+
+200 output: `decision`, `reasons`, `agent_id`, `amount_usd`, `merchant`, `category`, `stateful`, `spent_today_usd`, `spent_month_usd` (before this payment), `remaining_month_usd`, `recorded`, `already_recorded`, `approval_message`, `decision_id` (SHA-256), `policy`, `billing`, `request_id`, `checked_at`.
+
+```
+curl -X POST "$BASE_URL/v1/spend/check" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{"agent_id": "buyer-01", "amount_usd": 120, "merchant": "ads.example.com", "category": "ads", "policy": {"auto_approve_up_to_usd": 100, "monthly_limit_usd": 2000}}'
+```
+
+`GET /v1/spend/summary?month=YYYY-MM` (free, X-API-Key only): `month`, `total_month_usd`, `agents` (`agent_id`, `spent_today_usd`, `spent_month_usd`, `payments_month`, `top_merchants`).
 
 Errors: 401, 402 and 429 as above; 422 invalid input.
 
