@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `core_gateway` |
-| Versión | 1.11.0 |
+| Versión | 1.12.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Archivos | `src/config.py`, `src/errors.py`, `src/ledger.py`, `src/gateway.py`, `src/mcp_server.py`, `src/schemas/gateway.py`, `src/schemas/mcp.py`, `src/services/x402_service.py` |
 | Pruebas | `tests/test_gateway.py`, `tests/test_mcp_server.py` |
@@ -39,6 +39,8 @@
 **Cambios en 1.10.0.** Rutas pagas `POST /v1/latam/tax-id` (0.02 USDC o 1 crédito), `GET /v1/latam/business-day` (0.01 USDC o 1 crédito) y `POST /v1/latam/counterparty` (0.08 USDC o 2 créditos), `specs/13-latam-verification.spec.md`. El oráculo baja a 0.05 USDC o 1 crédito. `SERVICE_VERSION` = `1.10.0`.
 
 **Cambios en 1.11.0.** Las tres rutas de verificación de la spec 13 suman China (`CN`: Código Unificado de Crédito Social, feriados y días laborables compensatorios) e India (`IN`: GSTIN y PAN, feriados nacionales). Mismos precios. `SERVICE_VERSION` = `1.11.0`.
+
+**Cambios en 1.12.0.** `POST /v1/latam/counterparty` agrega `fx_reference` para China e India (tasa de referencia del BCE vía Frankfurter, caché de una hora) y la variable `FRANKFURTER_BASE_URL`. `SERVICE_VERSION` = `1.12.0`.
 
 ## 2. Interfaz HTTP & Monetización Dual
 
@@ -201,7 +203,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 {
   "status": "online",
   "service": "DM Agentic Hub",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "timestamp": "2026-12-05T01:00:00Z",
   "endpoints": [{"path": "/v1/pre-trade", "price_usdc": "0.10", "credits": 2}],
   "mcp_manifest": "/mcp/tools",
@@ -212,7 +214,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 ### 3.7 `LivenessResponse` (`GET /health`)
 
 ```json
-{"status": "ok", "version": "1.11.0"}
+{"status": "ok", "version": "1.12.0"}
 ```
 
 Ejecuta una consulta trivial contra SQLite. Si la base no responde, la respuesta es `503 database_unavailable` con `ErrorResponse`. No consulta fuentes externas.
@@ -424,7 +426,7 @@ Documento de descubrimiento. Su formato es propio del Hub: no existe un estánda
 {
   "name": "dm-agentic-hub",
   "title": "DM Agentic Hub",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "…",
   "protocol_version": "2025-06-18",
   "transport": "streamable-http",

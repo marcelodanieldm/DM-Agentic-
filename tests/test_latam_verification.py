@@ -119,7 +119,7 @@ async def test_counterparty_ar_uses_oracle_and_hash_is_reproducible(
     body = response.json()
     assert body["verdict"] == "OK" and body["flags"] == []
     assert body["fx"]["country"] == "AR"
-    hashed = {k: body[k] for k in ("country", "verdict", "flags", "tax_id", "business_day", "fx")}
+    hashed = {k: body[k] for k in ("country", "verdict", "flags", "tax_id", "business_day", "fx", "fx_reference")}
     canonical = json.dumps(hashed, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     assert body["data_hash"] == hashlib.sha256(canonical.encode()).hexdigest()
     assert helpers.credits_of(db_path) == 8
@@ -226,7 +226,12 @@ def test_ac08_china_makeup_workday_and_india_holiday() -> None:
     assert republic.reason == "holiday" and republic.holiday_name == "Republic Day"
 
 
-async def test_india_pan_over_http_and_counterparty_cn(client: httpx.AsyncClient, api_key: str) -> None:
+async def test_india_pan_over_http_and_counterparty_cn(
+    client: httpx.AsyncClient, upstream: respx.MockRouter, api_key: str
+) -> None:
+    upstream.get("https://frankfurter.test/v1/latest").mock(
+        return_value=httpx.Response(200, json={"amount": 1, "base": "USD", "date": "2026-01-02", "rates": {"CNY": 7.12345}})
+    )
     pan = await client.post(TAX, json={"country": "IN", "tax_id": "AAPFU0939F"}, headers=KEY)
     assert pan.status_code == 200
     assert pan.json()["checks"] == {"format": True, "check_digit": None} and pan.json()["valid"] is True
@@ -234,4 +239,28 @@ async def test_india_pan_over_http_and_counterparty_cn(client: httpx.AsyncClient
                            headers=KEY)
     body = cp.json()
     assert cp.status_code == 200 and body["verdict"] == "OK"
-    assert body["fx"] is None and body["flags"] == ["fx_not_covered"]
+    assert body["fx"] is None and body["flags"] == []
+    assert body["fx_reference"] == {
+        "currency": "CNY", "units_per_usd": 7.1235, "rate_date": "2026-01-02",
+        "source": "European Central Bank reference rate (via Frankfurter)",
+    }
+
+
+async def test_ac09_reference_rate_cached_and_failure_is_200(
+    client: httpx.AsyncClient, upstream: respx.MockRouter, api_key: str, db_path: str
+) -> None:
+    helpers.set_credits(db_path, 20)
+    route = upstream.get("https://frankfurter.test/v1/latest").mock(
+        return_value=httpx.Response(200, json={"amount": 1, "base": "USD", "date": "2026-12-10", "rates": {"INR": 84.5}})
+    )
+    payload = {"country": "IN", "tax_id": "27AAPFU0939F1ZV", "date": "2026-12-10"}
+    first = (await client.post(CP, json=payload, headers=KEY)).json()
+    second = (await client.post(CP, json=payload, headers=KEY)).json()
+    assert first["fx_reference"]["currency"] == "INR" and second["fx_reference"] == first["fx_reference"]
+    assert route.call_count == 1
+
+    down = upstream.get("https://frankfurter.test/v1/latest").mock(side_effect=httpx.ConnectTimeout("down"))
+    response = await client.post(CP, json={"country": "CN", "tax_id": "91350100M000100Y43"}, headers=KEY)
+    assert response.status_code == 200 and down.call_count == 2  # misma ruta de respx: 1 de IN + 1 de CN
+    assert response.json()["fx_reference"] is None
+    assert "fx_reference_unavailable" in response.json()["flags"]

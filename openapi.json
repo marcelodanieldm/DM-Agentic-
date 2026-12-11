@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.11.0"
+    "version": "1.12.0"
   },
   "paths": {
     "/health": {
@@ -973,7 +973,7 @@
           "Services"
         ],
         "summary": "One-call counterparty check for LatAm, China and India: tax id, business day and FX",
-        "description": "Validates the counterparty's tax id, checks whether the operation date is a business day and adds the official and crypto dollar rates for Argentina, Brazil and Mexico, with a SHA-256 checksum of the result. Costs 0.08 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Validates the counterparty's tax id, checks whether the operation date is a business day and adds the official and crypto dollar rates for Argentina, Brazil and Mexico (or the ECB reference rate for China and India), with a SHA-256 checksum of the result. Costs 0.08 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "latam_counterparty_v1_latam_counterparty_post",
         "parameters": [
           {
@@ -1733,7 +1733,8 @@
               "enum": [
                 "non_business_day",
                 "fx_not_covered",
-                "fx_unavailable"
+                "fx_unavailable",
+                "fx_reference_unavailable"
               ]
             },
             "type": "array",
@@ -1754,6 +1755,17 @@
                 "type": "null"
               }
             ]
+          },
+          "fx_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceRate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Official reference rate for China and India (ECB). null for the other countries."
           },
           "data_hash": {
             "type": "string",
@@ -1780,6 +1792,7 @@
           "tax_id",
           "business_day",
           "fx",
+          "fx_reference",
           "data_hash",
           "billing",
           "request_id",
@@ -2354,6 +2367,41 @@
           "billing"
         ],
         "title": "PreTradeResponse"
+      },
+      "ReferenceRate": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "CNY",
+              "INR"
+            ],
+            "title": "Currency"
+          },
+          "units_per_usd": {
+            "type": "number",
+            "title": "Units Per Usd",
+            "description": "Units of the local currency per US dollar."
+          },
+          "rate_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Rate Date",
+            "description": "Business day the reference rate was published."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "units_per_usd",
+          "rate_date",
+          "source"
+        ],
+        "title": "ReferenceRate"
       },
       "ReputationSummary": {
         "properties": {

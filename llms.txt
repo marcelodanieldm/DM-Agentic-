@@ -20,7 +20,7 @@ BASE_URL is the origin that serves this file.
 - POST /v1/agent-trust — Agent trust score. Price: 0.05 USDC per call (base or solana) or 1 credit. MCP tool: `check_agent_trust`. Checks an ERC-8004 agent on Ethereum or Base and returns a 0-100 score, a verdict and the failed checks.
 - POST /v1/latam/tax-id — Tax id check for LatAm, China and India. Price: 0.02 USDC per call (base or solana) or 1 credit. MCP tool: `validate_latam_tax_id`. Format and check digit of CUIT/CUIL, CPF, CNPJ, RFC, NIT, USCC (China), GSTIN and PAN (India).
 - GET /v1/latam/business-day — Business days for LatAm, China and India. Price: 0.01 USDC per call (base or solana) or 1 credit. MCP tool: `check_latam_business_day`. National holidays and weekends in AR, BR, MX, CO, CN and IN (with China's make-up workdays), and the next business day.
-- POST /v1/latam/counterparty — Counterparty check for LatAm, China and India. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `check_latam_counterparty`. Tax id, business day and dollar rates in one call, with a SHA-256 checksum.
+- POST /v1/latam/counterparty — Counterparty check for LatAm, China and India. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `check_latam_counterparty`. Tax id, business day and dollar rates (ECB reference rate for CN and IN) in one call, with a SHA-256 checksum.
 - POST /v1/travel-bridge — Travel catalog. Price: Free, no payment headers. MCP tool: `search_china_ready_travel`. Returns a fixed catalog of packages with titles in Mandarin, English or Spanish.
 
 ### POST /v1/pre-trade
@@ -188,7 +188,7 @@ Errors: 401, 402 and 429 as above; 422 invalid input.
 
 Input (JSON, no extra fields): "country", "tax_id" and an optional "date" (as above).
 
-200 output: `country`, `verdict` (`OK` or `INVALID_TAX_ID`), `flags` (`non_business_day`, `fx_not_covered` for CO, CN and IN, `fx_unavailable`), `tax_id` (the tax-id result), `business_day` (the business-day result), `fx` (the oracle answer for AR, BR and MX, or null), `data_hash` (SHA-256 of the canonical JSON of the fields above), `billing`, `request_id`, `checked_at`.
+200 output: `country`, `verdict` (`OK` or `INVALID_TAX_ID`), `flags` (`non_business_day`, `fx_not_covered` for CO, `fx_reference_unavailable`, `fx_unavailable`), `tax_id` (the tax-id result), `business_day` (the business-day result), `fx` (the oracle answer for AR, BR and MX, or null), `fx_reference` (for CN and IN: `currency`, `units_per_usd`, `rate_date`, `source`, the European Central Bank reference rate; null otherwise), `data_hash` (SHA-256 of the canonical JSON of the fields above), `billing`, `request_id`, `checked_at`.
 
 If the FX sources do not answer, the call still returns 200 with `fx: null` and the `fx_unavailable` flag.
 
@@ -227,7 +227,7 @@ Errors: 422 invalid input; 429 rate limit.
 - GET /mcp/tools — tool manifest with `inputSchema`, HTTP method, price and networks. With POST the arguments go in the JSON body; with GET, as query parameters.
 - GET /openapi.json — full OpenAPI contract.
 - GET / — service status and price table as JSON. Browsers (`Accept: text/html`) get the sales page.
-- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.11.0"}`.
+- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.12.0"}`.
 - GET /.well-known/agent-registration.json — ERC-8004 agent registration file (identity on Ethereum mainnet, Identity Registry 0x8004A169FB4a3325136EB29fA0ceB6D2e539a432).
 - GET /.well-known/mcp.json — MCP server card: endpoint, payment networks and priced tools.
 - POST /mcp — MCP server (JSON-RPC 2.0, Streamable HTTP, protocol 2025-06-18). Methods: `initialize`, `ping`, `tools/list` and `tools/call`. Each `tools/call` is charged with the same headers as the REST route (`X-API-Key` or `X-Payment-Tx`); without credentials it answers `isError` with `http_status: 402`. The body can be up to 262144 bytes; JSON-RPC batches are not accepted.

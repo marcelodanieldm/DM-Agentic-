@@ -29,6 +29,7 @@ def build_settings(db_path: str, **overrides: Any) -> Settings:
         "dolarapi_base_url": helpers.DOLARAPI_AR,
         "dolarapi_br_base_url": helpers.DOLARAPI_BR,
         "dolarapi_mx_base_url": helpers.DOLARAPI_MX,
+        "frankfurter_base_url": "https://frankfurter.test",
         "binance_spot_base_url": helpers.BINANCE_SPOT,
         "lemon_squeezy_webhook_secret": "",
         "external_timeout_seconds": 5.0,
