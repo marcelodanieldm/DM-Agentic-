@@ -8,7 +8,7 @@ BASE_URL is the origin that serves this file.
 
 - Without credentials, every paid route answers `402 Payment Required` with a JSON body that states `amount_usdc`, `credits_required`, in `accepts`, the USDC wallet (`pay_to`) for each network and, in `checkout_url`, where a human can buy prepaid credits with a card (`null` if not available).
 - x402: transfer the exact amount in USDC to `pay_to` and repeat the call with the header `X-Payment-Tx: <network>:<tx_ref>`. Examples: `X-Payment-Tx: base:0x<64 hex>` or `X-Payment-Tx: solana:<base58 signature>`.
-- Credits: send the header `X-API-Key: <your key>`.
+- Credits: send the header `X-API-Key: <your key>`. Credit packs are sold through Polar; the Polar license key you receive is your API key, and its 1000 credits activate on the first paid call.
 - Each payment proof pays for a single 200 response. If the response is 404, 422 or 503 the proof is not consumed and can be reused.
 
 ## Endpoints
@@ -148,6 +148,6 @@ Errors: 422 invalid input; 429 rate limit.
 - GET /mcp/tools — tool manifest with `inputSchema`, HTTP method, price and networks. With POST the arguments go in the JSON body; with GET, as query parameters.
 - GET /openapi.json — full OpenAPI contract.
 - GET / — service status and price table as JSON. Browsers (`Accept: text/html`) get the sales page.
-- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.5.0"}`.
+- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.6.0"}`.
 - GET /.well-known/mcp.json — MCP server card: endpoint, payment networks and priced tools.
 - POST /mcp — MCP server (JSON-RPC 2.0, Streamable HTTP, protocol 2025-06-18). Methods: `initialize`, `ping`, `tools/list` and `tools/call`. Each `tools/call` is charged with the same headers as the REST route (`X-API-Key` or `X-Payment-Tx`); without credentials it answers `isError` with `http_status: 402`. The body can be up to 262144 bytes; JSON-RPC batches are not accepted.

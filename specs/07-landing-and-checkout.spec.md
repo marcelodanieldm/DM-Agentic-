@@ -20,7 +20,7 @@
 
 | Variable | Tipo | Default | Uso |
 |---|---|---|---|
-| `CREDITS_CHECKOUT_URL` | `str` | `""` | URL de compra del paquete de créditos en Crossmint, el proveedor de pago con tarjeta elegido (la clave llega por email, spec 05). Vacía o que no empiece con `https://` → se trata como no configurada. |
+| `CREDITS_CHECKOUT_URL` | `str` | `""` | URL de compra del paquete de créditos. Desde la spec 08 es el checkout de Polar: la license key que entrega Polar es la API key. Vacía o que no empiece con `https://` → se trata como no configurada. |
 | `CREDITS_PACK_PRICE_USD` | `Decimal ≥ 0` | `0` | Precio del paquete que muestra la página. `0` → la página no muestra precio. |
 
 El paquete trae `CREDITS_PER_LICENSE` créditos (1000, spec 05).

@@ -49,7 +49,7 @@ curl -s "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" -
 
 ## Health checks and agent discovery
 
-- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.5.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
+- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.6.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
 - `GET /.well-known/mcp.json` is the MCP server card. Submit this URL to MCP directories.
 - `POST /mcp` is the MCP endpoint (JSON-RPC 2.0, Streamable HTTP, protocol `2025-06-18`). It is hidden from OpenAPI and documented in `llms.txt`. Verify it after each deploy:
 
@@ -58,14 +58,31 @@ curl -s https://agentic.dmglobal.tech/health
 curl -s -X POST https://agentic.dmglobal.tech/mcp -H 'Content-Type: application/json' -H 'MCP-Protocol-Version: 2025-06-18' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
+## MCP registry
+
+`server.json` describes the remote MCP server for the official registry (`registry.modelcontextprotocol.io`) as `io.github.marcelodanieldm/dm-agentic-hub`. The workflow `.github/workflows/publish-mcp.yml` publishes it with GitHub OIDC (no secret) whenever `server.json` changes on `main`. Bump `version` in `server.json` to publish an update. Directories such as PulseMCP read from the official registry.
+
 ## Sales page and checkout link
 
 Browsers that open `https://agentic.dmglobal.tech/` get the sales page (`specs/07-landing-and-checkout.spec.md`); agents and `curl` keep getting the JSON status. Set two repository **variables** (Settings > Secrets and variables > Actions > Variables), not secrets:
 
-- `CREDITS_CHECKOUT_URL`: the Crossmint checkout link of the 1000-credit product (Crossmint is the card payment provider; the key is emailed through Resend). It must start with `https://`. The page's buy buttons and the `checkout_url` field of every `402` use it. Without it, the buttons point to dmglobal.tech and `checkout_url` is `null`.
+- `CREDITS_CHECKOUT_URL`: the Polar checkout link of the 1000-credit product. It must start with `https://`. The page's buy buttons and the `checkout_url` field of every `402` use it. Without it, the buttons point to dmglobal.tech and `checkout_url` is `null`.
 - `CREDITS_PACK_PRICE_USD`: the price shown on the page, e.g. `29`. Empty or `0` hides it. Keep it equal to the real checkout price.
 
-## Selling prepaid credits with Lemon Squeezy
+## Selling prepaid credits with Polar
+
+Card payments go through Polar (merchant of record; pays out to Argentina). See `specs/08-polar-license-keys.spec.md`.
+
+1. In Polar, create a one-time product "DM Agentic Credits (1,000)" at the same price as `CREDITS_PACK_PRICE_USD`, with a **License Keys** benefit.
+2. Store the organization ID as the repository variable `POLAR_ORGANIZATION_ID` and the benefit ID as `POLAR_BENEFIT_ID`. Both are public identifiers, not secrets.
+3. Create a checkout link for the product and store it as `CREDITS_CHECKOUT_URL`. Redeploy.
+
+The buyer's license key is their API key. The first paid call with it is validated against Polar's public validation endpoint and the key is registered with 1000 credits, once. No webhook or secret is needed. Refunds or revocations in Polar do not remove credits already granted.
+
+## Selling prepaid credits with Lemon Squeezy (legacy)
+
+Lemon Squeezy closed new store sign-ups on November 16, 2026 and stops processing payments on March 31, 2027. The webhook below still works for existing stores.
+
 
 The buyer's API key is the license key that Lemon Squeezy issues and shows on the receipt; the gateway registers it with 1000 credits when it receives the `license_key_created` webhook (see `specs/05-fiat-webhook.spec.md`).
 

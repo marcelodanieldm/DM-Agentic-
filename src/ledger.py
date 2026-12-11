@@ -106,6 +106,12 @@ class Ledger:
             return None
         return ApiKeyAccount(key_hash=key_hash, client=row[0], credits=int(row[1]))
 
+    def api_key_exists(self, api_key: str) -> bool:
+        """True si la clave está registrada, activa o desactivada."""
+        with self._connection() as db:
+            row = db.execute("SELECT 1 FROM api_keys WHERE key_hash = ?", (hash_api_key(api_key),)).fetchone()
+        return row is not None
+
     def is_api_key_active(self, key_hash: str) -> bool:
         with self._connection() as db:
             row = db.execute("SELECT 1 FROM api_keys WHERE key_hash = ? AND is_active = 1", (key_hash,)).fetchone()
