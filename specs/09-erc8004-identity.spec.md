@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Alcance | Core Gateway (rutas de descubrimiento) |
-| Versión | 1.0.0 |
+| Versión | 1.1.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | Spec 00 (1.6.0) y spec 07 |
 | Archivos | `src/config.py`, `src/identity.py`, `src/schemas/identity.py`, `src/gateway.py` |
@@ -25,7 +25,7 @@
 |---|---|---|
 | `PUBLIC_BASE_URL` | `https://agentic.dmglobal.tech` | Origen fijo de las URLs del archivo. No se deriva del header `Host`. |
 | `ERC8004_AGENT_ID` | vacío | `agentId` (entero ≥ 0) asignado por el registro. Vacío → `registrations` es una lista vacía. |
-| `ERC8004_CHAIN_ID` | `8453` | Base mainnet. |
+| `ERC8004_CHAIN_ID` | `8453` | Red del registro. Desde 1.1.0 la variable del repo es `1` (Ethereum mainnet): el dueño registró el agente en Ethereum porque la billetera tenía fondos en esa red. El Identity Registry tiene la misma dirección en ambas. Vacía → `8453`. |
 | `ERC8004_IDENTITY_REGISTRY` | `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432` | Identity Registry de ERC-8004 en Base mainnet. |
 
 ## 3. Rutas nuevas (gratuitas, sin rate-limit, fuera de OpenAPI)

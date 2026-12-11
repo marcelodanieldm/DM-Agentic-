@@ -60,7 +60,7 @@ curl -s -X POST https://agentic.dmglobal.tech/mcp -H 'Content-Type: application/
 
 ## ERC-8004 agent identity
 
-The gateway serves its ERC-8004 registration file at `https://agentic.dmglobal.tech/.well-known/agent-registration.json` (`specs/09-erc8004-identity.spec.md`). To register the agent on Base, the owner calls `register(string agentURI)` on the Identity Registry `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432` from the project wallet, with that URL as `agentURI`. Then store the minted `agentId` as the repository variable `ERC8004_AGENT_ID` and redeploy, so the file lists the on-chain registration.
+The gateway serves its ERC-8004 registration file at `https://agentic.dmglobal.tech/.well-known/agent-registration.json` (`specs/09-erc8004-identity.spec.md`). To register the agent (on Ethereum mainnet, `ERC8004_CHAIN_ID=1`; the registry has the same address on Base), the owner calls `register(string agentURI)` on the Identity Registry `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432` from the project wallet, with that URL as `agentURI`. Then store the minted `agentId` as the repository variable `ERC8004_AGENT_ID` and redeploy, so the file lists the on-chain registration.
 
 ## MCP registry
 

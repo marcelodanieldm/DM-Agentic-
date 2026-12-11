@@ -86,3 +86,19 @@ def test_id07_agent_id_validation(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("ERC8004_AGENT_ID", bad)
         with pytest.raises(ValidationError):
             Settings(_env_file=None)
+
+
+def test_id08_chain_id_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ERC8004_CHAIN_ID", "")
+    assert Settings(_env_file=None).erc8004_chain_id == 8453
+    monkeypatch.setenv("ERC8004_CHAIN_ID", "1")
+    assert Settings(_env_file=None).erc8004_chain_id == 1
+
+
+async def test_id09_ethereum_registration(app_factory: Callable[..., FastAPI]) -> None:
+    async with make_client(app_factory(erc8004_agent_id=7, erc8004_chain_id=1)) as http:
+        body = (await http.get(PATH)).json()
+
+    assert body["registrations"] == [
+        {"agentId": 7, "agentRegistry": "eip155:1:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"}
+    ]

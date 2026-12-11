@@ -60,6 +60,11 @@ class Settings(BaseSettings):
         # deploy.yml pasa la variable vacía hasta que el agente se registre.
         return None if isinstance(value, str) and not value.strip() else value
 
+    @field_validator("erc8004_chain_id", mode="before")
+    @classmethod
+    def _empty_chain_id_is_base(cls, value: object) -> object:
+        return 8453 if isinstance(value, str) and not value.strip() else value
+
     @field_validator("credits_pack_price_usd", mode="before")
     @classmethod
     def _empty_price_is_zero(cls, value: object) -> object:
