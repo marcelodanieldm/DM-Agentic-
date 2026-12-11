@@ -17,23 +17,23 @@ from src.services.tourism_service import contains_chinese, generate_listing, sug
 
 ROUTE = "/v1/tourism/china-adapt"
 
-router = APIRouter(tags=["Verticales"])
+router = APIRouter(tags=["Services"])
 
 
 @router.post(
     ROUTE,
     response_model=ChinaAdaptResponse,
-    summary="Adaptación de una experiencia turística al mercado chino",
+    summary="Adapt a travel experience for the Chinese market",
     description=(
-        "Genera título y ficha para Xiaohongshu en chino simplificado y un precio de venta sugerido en yuanes. "
-        "Cuesta 0.20 USDC vía x402 (`X-Payment-Tx`) o 4 créditos (`X-API-Key`). "
-        "Solo se cobra si la respuesta es 200."
+        "Generates a Xiaohongshu title and listing in Simplified Chinese and a suggested retail price in yuan. "
+        "Costs 0.20 USDC via x402 (`X-Payment-Tx`) or 4 credits (`X-API-Key`). "
+        "You are charged only when the response is 200."
     ),
     responses={
-        401: {"model": ErrorResponse, "description": "API key desconocida."},
-        402: {"model": PaymentRequiredResponse, "description": "Falta el pago, es inválido o no hay créditos."},
-        429: {"model": ErrorResponse, "description": "Límite de peticiones excedido."},
-        503: {"model": ErrorResponse, "description": "Gemini o el nodo RPC no respondieron. No se cobra."},
+        401: {"model": ErrorResponse, "description": "Unknown API key."},
+        402: {"model": PaymentRequiredResponse, "description": "Payment missing or invalid, or not enough credits."},
+        429: {"model": ErrorResponse, "description": "Rate limit exceeded."},
+        503: {"model": ErrorResponse, "description": "Gemini or the RPC node did not respond. Not charged."},
     },
 )
 async def china_adapt(

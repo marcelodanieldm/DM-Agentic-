@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `fiat_webhook` |
-| Versión | 1.1.0 |
+| Versión | 1.2.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | `specs/00-core-gateway.spec.md` |
 | Origen | Migración de `POST /webhooks/payment` de `agentic_gateway_starter.py` |
@@ -19,6 +19,8 @@
 **Ubicación.** Forma parte de la capa de cobro del Core Gateway, no de `/src/modules`: da de alta créditos.
 
 **Cambios en 1.1.0.** La API key ya no la genera el gateway: es la *license key* que Lemon Squeezy emite y le muestra al comprador en el recibo. Con eso el comprador recibe su clave sin necesidad de un proveedor de email. Los créditos se otorgan con el evento `license_key_created`; `order_created` y `subscription_created` dejan de otorgarlos (Lemon Squeezy envía ambos para una misma suscripción, lo que duplicaba el alta).
+
+**Cambios en 1.2.0.** El email de entrega de Crossmint pasa al inglés, con el texto en español debajo (4.7, spec 06).
 
 **Configuración que requiere en Lemon Squeezy.** El producto debe tener activada la generación de license keys, y el webhook debe estar suscrito al evento `license_key_created`.
 
@@ -126,7 +128,7 @@ Se usa cuando el request trae el header `svix-signature`. El handler de Lemon Sq
 
 - `POST https://api.resend.com/emails`, con `Authorization: Bearer <RESEND_API_KEY>` y header `Idempotency-Key: <orderId>`.
 - Remitente: `EMAIL_FROM` (default `DM Agentic <no-reply@dmglobal.tech>`). El dominio debe estar verificado en Resend.
-- Destinatario: `data.payment.receiptEmail`. Asunto fijo. Cuerpo de texto plano con la clave y el saldo (1000 créditos).
+- Destinatario: `data.payment.receiptEmail`. Asunto fijo en inglés: `Your DM Agentic API key`. Cuerpo de texto plano con la clave y el saldo (1000 créditos), primero en inglés y debajo en español (desde 1.2.0, spec 06).
 - Timeout: `min(external_timeout_seconds, 5.0)`. Cualquier error HTTP o timeout → `UpstreamUnavailableError` (503).
 - La clave y el email no se escriben en logs.
 - Por la clave derivada, un reintento tras un fallo de base de datos reenvía la misma clave, y Resend deduplica el envío por `Idempotency-Key`.

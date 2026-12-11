@@ -1,36 +1,36 @@
 # DM Agentic Hub
 
-> Servicios de datos para agentes de IA con cobro por llamada. Dos formas de pago: micropago x402 en USDC (redes base y solana) o créditos prepagos con X-API-Key. Solo se cobra cuando la respuesta es 200.
+> Pay-per-call data services for AI agents. Two ways to pay: an x402 micropayment in USDC (networks base and solana) or prepaid credits with X-API-Key. You are charged only when the response is 200.
 
-BASE_URL es el origen que sirve este archivo.
+BASE_URL is the origin that serves this file.
 
-## Cómo pagar
+## How to pay
 
-- Sin credenciales, toda ruta monetizada responde `402 Payment Required` con un JSON que indica `amount_usdc`, `credits_required` y, en `accepts`, la billetera USDC (`pay_to`) de cada red.
-- x402: transfiera el importe exacto en USDC a `pay_to` y repita la llamada con el header `X-Payment-Tx: <network>:<tx_ref>`. Ejemplos: `X-Payment-Tx: base:0x<64 hex>` o `X-Payment-Tx: solana:<firma base58>`.
-- Créditos: envíe el header `X-API-Key: <su clave>`.
-- Cada comprobante sirve para una sola respuesta 200. Si la respuesta es 404, 422 o 503 no se consume y puede reutilizarse.
+- Without credentials, every paid route answers `402 Payment Required` with a JSON body that states `amount_usdc`, `credits_required` and, in `accepts`, the USDC wallet (`pay_to`) for each network.
+- x402: transfer the exact amount in USDC to `pay_to` and repeat the call with the header `X-Payment-Tx: <network>:<tx_ref>`. Examples: `X-Payment-Tx: base:0x<64 hex>` or `X-Payment-Tx: solana:<base58 signature>`.
+- Credits: send the header `X-API-Key: <your key>`.
+- Each payment proof pays for a single 200 response. If the response is 404, 422 or 503 the proof is not consumed and can be reused.
 
 ## Endpoints
 
-- POST /v1/pre-trade — Escáner Pre-Trade. Precio: 0.10 USDC por llamada (base o solana) o 2 créditos. Herramienta MCP: `scan_pre_trade_risk`. Escanea un token con GoPlus Security y devuelve un veredicto `SAFE`, `CAUTION` o `REJECT` con las banderas de riesgo detectadas.
-- POST /v1/audit-llm — Auditor de alucinaciones y guardrails. Precio: 0.03 USDC por llamada (base o solana) o 1 crédito. Herramienta MCP: `audit_llm_response`. Indica si la respuesta de un agente está respaldada por su contexto fuente y libre de datos sensibles.
-- GET /v1/oracle-latam — Oráculo cambiario de Argentina, Brasil y México. Precio: 0.15 USDC por llamada (base o solana) o 3 créditos. Herramienta MCP: `get_latam_fx_oracle`. Devuelve la tasa oficial, la tasa cripto, la brecha y una señal de arbitraje.
-- POST /v1/tourism/china-adapt — Adaptación turística al mercado chino. Precio: 0.20 USDC por llamada (base o solana) o 4 créditos. Herramienta MCP: `adapt_tourism_for_china`. Genera título y ficha para Xiaohongshu en chino simplificado y un precio sugerido en yuanes.
-- POST /v1/travel-bridge — Catálogo turístico. Precio: Gratis, sin headers de pago. Herramienta MCP: `search_china_ready_travel`. Devuelve un catálogo fijo de paquetes con título en mandarín o español.
+- POST /v1/pre-trade — Pre-trade token risk scanner. Price: 0.10 USDC per call (base or solana) or 2 credits. MCP tool: `scan_pre_trade_risk`. Scans a token with GoPlus Security and returns a `SAFE`, `CAUTION` or `REJECT` verdict with the risk flags found.
+- POST /v1/audit-llm — Hallucination and guardrail auditor. Price: 0.03 USDC per call (base or solana) or 1 credit. MCP tool: `audit_llm_response`. Tells whether an agent's answer is supported by its source context and free of sensitive data.
+- GET /v1/oracle-latam — FX oracle for Argentina, Brazil and Mexico. Price: 0.15 USDC per call (base or solana) or 3 credits. MCP tool: `get_latam_fx_oracle`. Returns the official rate, the crypto rate, the spread and an arbitrage signal.
+- POST /v1/tourism/china-adapt — Travel listing adapted for the Chinese market. Price: 0.20 USDC per call (base or solana) or 4 credits. MCP tool: `adapt_tourism_for_china`. Generates a Xiaohongshu title and listing in Simplified Chinese and a suggested price in yuan.
+- POST /v1/travel-bridge — Travel catalog. Price: Free, no payment headers. MCP tool: `search_china_ready_travel`. Returns a fixed catalog of packages with titles in Mandarin, English or Spanish.
 
 ### POST /v1/pre-trade
 
-Entrada (JSON, sin campos adicionales):
+Input (JSON, no extra fields):
 
-- "network": "base" o "solana".
-- "token_address": contrato EVM (`0x` + 40 hex) si la red es base; mint en base58 (32 a 44 caracteres) si es solana.
+- "network": "base" or "solana".
+- "token_address": EVM contract (`0x` + 40 hex) on base; base58 mint (32 to 44 characters) on solana.
 
-Salida 200: `verdict`, `flags` (lista de `{code, severity}`), `trusted`, `token_name`, `token_symbol`, `holder_count`, `total_supply`, `buy_tax_pct` y `sell_tax_pct` (base), `transfer_fee_pct` (solana), `billing`, `request_id`, `scanned_at`.
+200 output: `verdict`, `flags` (list of `{code, severity}`), `trusted`, `token_name`, `token_symbol`, `holder_count`, `total_supply`, `buy_tax_pct` and `sell_tax_pct` (base), `transfer_fee_pct` (solana), `billing`, `request_id`, `scanned_at`.
 
-Veredicto: `REJECT` si hay alguna bandera `critical`; `CAUTION` si solo hay banderas `warning`; `SAFE` si no hay ninguna. En tokens que GoPlus marca como de confianza solo cuentan las banderas que impiden operar.
+Verdict: `REJECT` if there is any `critical` flag; `CAUTION` if there are only `warning` flags; `SAFE` if there are none. For tokens GoPlus marks as trusted, only the flags that block trading count.
 
-Ejemplo con créditos:
+Example with credits:
 
 ```
 curl -X POST "$BASE_URL/v1/pre-trade" \
@@ -39,113 +39,115 @@ curl -X POST "$BASE_URL/v1/pre-trade" \
   -d '{"network": "base", "token_address": "0x532f27101965dd16442E59d40670FaF5eBB142E4"}'
 ```
 
-Ejemplo con x402:
+Example with x402:
 
 ```
 curl -X POST "$BASE_URL/v1/pre-trade" \
   -H "Content-Type: application/json" \
-  -H "X-Payment-Tx: solana:$FIRMA_DE_LA_TRANSFERENCIA" \
+  -H "X-Payment-Tx: solana:$TRANSFER_SIGNATURE" \
   -d '{"network": "solana", "token_address": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"}'
 ```
 
-Errores: 401 API key desconocida; 402 falta el pago, el comprobante es inválido o ya fue usado, o no alcanzan los créditos; 404 GoPlus no tiene datos del token; 422 entrada inválida; 429 límite de peticiones; 503 GoPlus o el nodo RPC no respondieron.
+Errors: 401 unknown API key; 402 payment missing, invalid proof, proof already used, or not enough credits; 404 GoPlus has no data for the token; 422 invalid input; 429 rate limit; 503 GoPlus or the RPC node did not respond.
 
 ### POST /v1/audit-llm
 
-Entrada (JSON, sin campos adicionales):
+Input (JSON, no extra fields):
 
-- "prompt": pregunta original del usuario (obligatorio, hasta 4000 caracteres).
-- "source_context": contexto fuente de referencia (obligatorio, hasta 15000 caracteres).
-- "generated_response": respuesta del agente que se quiere auditar (obligatorio, hasta 4000 caracteres).
-- "strict_pii_check": booleano, por defecto true.
+- "prompt": the user's original question (required, up to 4000 characters).
+- "source_context": the reference source context (required, up to 15000 characters).
+- "generated_response": the agent's answer to audit (required, up to 4000 characters).
+- "strict_pii_check": boolean, default true.
 
-Salida 200: `approved` (booleano), `faithfulness_score` (0 a 1), `pii_detected` (booleano), `hallucination_flags` (lista de textos), `latency_ms`.
+The three texts can be in any language. `hallucination_flags` are always written in English.
 
-`approved` es verdadero solo si `faithfulness_score` es 0.80 o más y no se detectaron datos sensibles.
+200 output: `approved` (boolean), `faithfulness_score` (0 to 1), `pii_detected` (boolean), `hallucination_flags` (list of strings), `latency_ms`.
 
-Con `strict_pii_check` en true, si `generated_response` contiene un email, una tarjeta de crédito, una clave privada (`0x` + 64 hex) o un documento fiscal (CUIT, CPF, RFC, SSN), la respuesta es `approved: false`, `pii_detected: true`, `faithfulness_score: 0` y `hallucination_flags: ["pii_detected"]`, sin evaluar la fidelidad. Un hash de transacción tiene la misma forma que una clave privada y también se rechaza.
+`approved` is true only if `faithfulness_score` is 0.80 or higher and no sensitive data was found.
 
-La fidelidad la evalúa un modelo de lenguaje: el texto enviado se procesa en un servicio externo.
+With `strict_pii_check` true, if `generated_response` contains an email, a credit card number, a private key (`0x` + 64 hex), an IBAN, a tax number (CUIT, CPF, RFC, SSN) or a Spanish DNI/NIF/NIE, the answer is `approved: false`, `pii_detected: true`, `faithfulness_score: 0` and `hallucination_flags: ["pii_detected"]`, and faithfulness is not evaluated. A transaction hash has the same shape as a private key and is rejected too.
+
+Faithfulness is judged by a language model: the text you send is processed by an external service.
 
 ```
 curl -X POST "$BASE_URL/v1/audit-llm" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $API_KEY" \
-  -d '{"prompt": "¿Cuál es el plazo de devolución?", "source_context": "Las devoluciones se aceptan dentro de los 30 días posteriores a la compra.", "generated_response": "El plazo de devolución es de 30 días."}'
+  -d '{"prompt": "What is the return window?", "source_context": "Returns are accepted within 30 days of purchase.", "generated_response": "You can return items within 30 days."}'
 ```
 
-Errores: 401, 402 y 429 como arriba; 422 entrada inválida; 503 el modelo o el nodo RPC no respondieron.
+Errors: 401, 402 and 429 as above; 422 invalid input; 503 the model or the RPC node did not respond.
 
 ### GET /v1/oracle-latam
 
-Entrada (parámetro de consulta):
+Input (query parameter):
 
-- country=AR (por defecto), country=BR o country=MX. En mayúsculas. No se aceptan otros parámetros.
+- country=AR (default), country=BR or country=MX. Upper case. No other parameters are accepted.
 
-Salida 200: `country`, `timestamp_utc`, `official_rate_usd`, `parallel_or_crypto_rate_usd`, `spread_percentage`, `arbitrage_signal`, `data_signature_hash`.
+200 output: `country`, `timestamp_utc`, `official_rate_usd`, `parallel_or_crypto_rate_usd`, `spread_percentage`, `arbitrage_signal`, `data_signature_hash`.
 
-- Las dos tasas se expresan en moneda local por dólar. La tasa cripto es el dólar cripto de DolarApi para AR y el precio spot de USDT en Binance para BR y MX.
-- `spread_percentage` = (tasa cripto − tasa oficial) / tasa oficial × 100.
-- `arbitrage_signal`: `HIGH_SPREAD` si la brecha es mayor que 15; `COMPRESSED` si es menor que 3; `NEUTRAL` en los demás casos.
-- Los datos se guardan en caché 60 segundos por país; `timestamp_utc` indica cuándo se obtuvieron. Una respuesta servida desde caché se cobra igual.
-- `data_signature_hash` es el SHA-256 del JSON de los otros seis campos, con las claves en orden alfabético, sin espacios, las tasas como texto con 4 decimales, la brecha como texto con 2 decimales y la fecha tal como se devuelve. Es una suma de verificación, no una firma: no prueba el origen del dato.
+- Both rates are in local currency per US dollar. The crypto rate is DolarApi's "dólar cripto" for AR and the Binance USDT spot price for BR and MX.
+- `spread_percentage` = (crypto rate − official rate) / official rate × 100.
+- `arbitrage_signal`: `HIGH_SPREAD` if the spread is above 15; `COMPRESSED` if it is below 3; `NEUTRAL` otherwise.
+- Data is cached for 60 seconds per country; `timestamp_utc` says when it was fetched. A cached response is charged the same.
+- `data_signature_hash` is the SHA-256 of the JSON of the other six fields, with keys in alphabetical order, no spaces, rates as strings with 4 decimals, the spread as a string with 2 decimals and the date as returned. It is a checksum, not a signature: it does not prove where the data came from.
 
 ```
 curl "$BASE_URL/v1/oracle-latam?country=AR" -H "X-API-Key: $API_KEY"
 ```
 
-Errores: 401, 402 y 429 como arriba; 422 país no soportado o parámetro desconocido; 503 una fuente cambiaria o el nodo RPC no respondieron.
+Errors: 401, 402 and 429 as above; 422 unsupported country or unknown parameter; 503 an FX source or the RPC node did not respond.
 
 ### POST /v1/tourism/china-adapt
 
-Entrada (JSON, sin campos adicionales, todos obligatorios):
+Input (JSON, no extra fields, all required):
 
-- "experience_title": título de la experiencia (hasta 200 caracteres).
-- "description_es_en": descripción en español o inglés (hasta 4000 caracteres).
-- "net_price_usd": precio neto en dólares, mayor que 0.
-- "destination_region": "LATAM", "USA", "EUROPE" o "AFRICA".
+- "experience_title": title of the experience (up to 200 characters).
+- "description_es_en": description in Spanish or English (up to 4000 characters).
+- "net_price_usd": net price in US dollars, greater than 0.
+- "destination_region": "LATAM", "USA", "EUROPE" or "AFRICA".
 
-Salida 200: `title_zh_cn`, `xiaohongshu_copy_zh`, `suggested_retail_cny`, `alipay_wechat_ready`.
+200 output: `title_zh_cn`, `xiaohongshu_copy_zh`, `suggested_retail_cny`, `alipay_wechat_ready`.
 
-- `suggested_retail_cny` = `net_price_usd` × 1.15 × 7.25, redondeado a 2 decimales. El tipo de cambio 7.25 es fijo: no sigue al mercado.
-- `alipay_wechat_ready` es verdadero si el título y la ficha contienen texto en chino. No indica que exista una integración de pago.
-- El título y la ficha los genera un modelo de lenguaje: el texto enviado se procesa en un servicio externo, y conviene revisarlos antes de publicarlos.
+- `suggested_retail_cny` = `net_price_usd` × 1.15 × 7.25, rounded to 2 decimals. The 7.25 exchange rate is fixed: it does not follow the market.
+- `alipay_wechat_ready` is true if the title and the listing contain Chinese text. It does not mean a payment integration exists.
+- The title and the listing are written by a language model: the text you send is processed by an external service, and you should review them before publishing.
 
 ```
 curl -X POST "$BASE_URL/v1/tourism/china-adapt" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $API_KEY" \
-  -d '{"experience_title": "Expedición privada a glaciares", "description_es_en": "Cuatro días con guía bilingüe frente al glaciar Perito Moreno.", "net_price_usd": 1420, "destination_region": "LATAM"}'
+  -d '{"experience_title": "Private glacier expedition", "description_es_en": "Four days with a bilingual guide facing the Perito Moreno glacier.", "net_price_usd": 1420, "destination_region": "LATAM"}'
 ```
 
-Errores: 401, 402 y 429 como arriba; 422 entrada inválida; 503 el modelo o el nodo RPC no respondieron.
+Errors: 401, 402 and 429 as above; 422 invalid input; 503 the model or the RPC node did not respond.
 
 ### POST /v1/travel-bridge
 
-Entrada (JSON, sin campos adicionales):
+Input (JSON, no extra fields):
 
-- "destino": texto obligatorio (hasta 120 caracteres).
-- "idioma_salida": "zh-CN" (por defecto), "en" o "es". Con "zh-CN" el título va en mandarín; con los otros dos, en español.
-- "pasajeros": entero de 1 a 20 (por defecto 2).
-- "presupuesto_usd": número mayor que 0 (por defecto 1500).
+- "destination": required string (up to 120 characters).
+- "output_language": "zh-CN" (default), "en" or "es". Sets the language of the package titles.
+- "passengers": integer from 1 to 20 (default 2).
+- "budget_usd": number greater than 0 (default 1500).
 
-Salida 200: `consulta` (eco de la entrada), `resultados` (lista de paquetes con `id_paquete`, `destino`, `titulo_localizado`, `precio_neto_usd`, `comision_plataforma_pct`, `metodos_pago_habilitados`, `cupos_disponibles`) y `nota_liquidacion`.
+200 output: `query` (echo of the input), `results` (list of packages with `package_id`, `destination`, `localized_title`, `net_price_usd`, `platform_fee_pct`, `payment_methods`, `available_slots`) and `settlement_note`.
 
-El catálogo es fijo: `destino`, `pasajeros` y `presupuesto_usd` no filtran los resultados, y los cupos y precios no reflejan disponibilidad en vivo. No hay reserva en línea.
+The catalog is fixed: `destination`, `passengers` and `budget_usd` do not filter the results, and slots and prices are not live availability. There is no online booking.
 
 ```
 curl -X POST "$BASE_URL/v1/travel-bridge" \
   -H "Content-Type: application/json" \
-  -d '{"destino": "Patagonia", "idioma_salida": "zh-CN"}'
+  -d '{"destination": "Patagonia", "output_language": "en"}'
 ```
 
-Errores: 422 entrada inválida; 429 límite de peticiones.
+Errors: 422 invalid input; 429 rate limit.
 
-## Descubrimiento
+## Discovery
 
-- GET /mcp/tools — manifiesto de herramientas con `inputSchema`, método HTTP, precio y redes. Con método POST los argumentos van en el cuerpo JSON; con GET, como parámetros de consulta.
-- GET /openapi.json — contrato OpenAPI completo.
-- GET / — estado del servicio y tabla de precios.
-- GET /health — liveness público sin cobro; verifica la base de datos y responde `{"status": "ok", "version": "1.3.0"}`.
-- GET /.well-known/mcp.json — tarjeta del servidor MCP: endpoint, redes de pago y herramientas con precio.
-- POST /mcp — servidor MCP (JSON-RPC 2.0, Streamable HTTP, protocolo 2025-06-18). Métodos: `initialize`, `ping`, `tools/list` y `tools/call`. Cada `tools/call` se cobra con los mismos headers que la ruta REST (`X-API-Key` o `X-Payment-Tx`); sin credenciales responde `isError` con `http_status: 402`. El cuerpo admite hasta 262144 bytes; los lotes JSON-RPC no se aceptan.
+- GET /mcp/tools — tool manifest with `inputSchema`, HTTP method, price and networks. With POST the arguments go in the JSON body; with GET, as query parameters.
+- GET /openapi.json — full OpenAPI contract.
+- GET / — service status and price table.
+- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.4.0"}`.
+- GET /.well-known/mcp.json — MCP server card: endpoint, payment networks and priced tools.
+- POST /mcp — MCP server (JSON-RPC 2.0, Streamable HTTP, protocol 2025-06-18). Methods: `initialize`, `ping`, `tools/list` and `tools/call`. Each `tools/call` is charged with the same headers as the REST route (`X-API-Key` or `X-Payment-Tx`); without credentials it answers `isError` with `http_status: 402`. The body can be up to 262144 bytes; JSON-RPC batches are not accepted.

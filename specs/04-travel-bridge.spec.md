@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `travel_bridge` |
-| Versión | 1.0.0 |
+| Versión | 2.0.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | `specs/00-core-gateway.spec.md` |
 | Origen | Migración de `POST /v1/travel-bridge` de `agentic_gateway_starter.py` |
@@ -26,13 +26,30 @@
 | Precio M2M (`x402`) | **Gratis** |
 | Clientes con `X-API-Key` | **0 créditos** |
 | Herramienta MCP | `search_china_ready_travel` |
-| Descripción MCP | `Devuelve un catálogo fijo de paquetes turísticos con título en mandarín o español y medios de pago Alipay y WeChat Pay. Consulta gratuita.` |
+| Descripción MCP | `Returns a fixed catalog of travel packages with titles in Mandarin, English or Spanish and the payment methods each accepts, including Alipay and WeChat Pay. Free to call.` |
 
 Es una ruta gratuita según la spec 00: pasa por el rate-limit, ignora los headers de pago y no registra cobros.
 
 ## 3. Contrato de Datos (Pydantic v2)
 
-Los nombres de campo son los del starter.
+**Cambios en 2.0.0 (2026-12-10).** Por la spec 06, los nombres de campo pasan al inglés y `output_language = "en"` devuelve un título en inglés. Es un cambio incompatible con 1.0.0; se acepta porque la ruta todavía no tiene clientes. `settlement_note` deja de describir una reserva por webhook que no existe.
+
+| 1.0.0 | 2.0.0 |
+|---|---|
+| `destino` | `destination` |
+| `idioma_salida` | `output_language` |
+| `pasajeros` | `passengers` |
+| `presupuesto_usd` | `budget_usd` |
+| `consulta` | `query` |
+| `resultados` | `results` |
+| `nota_liquidacion` | `settlement_note` |
+| `id_paquete` | `package_id` |
+| `destino` (paquete) | `destination` |
+| `titulo_localizado` | `localized_title` |
+| `precio_neto_usd` | `net_price_usd` |
+| `comision_plataforma_pct` | `platform_fee_pct` |
+| `metodos_pago_habilitados` | `payment_methods` |
+| `cupos_disponibles` | `available_slots` |
 
 ### 3.1 `TravelSearchRequest`
 
@@ -40,34 +57,34 @@ No admite campos adicionales. Se recortan los espacios de los extremos.
 
 | Campo | Tipo | Default | Validación |
 |---|---|---|---|
-| `destino` | `str` | — (obligatorio) | 1 a 120 caracteres. |
-| `idioma_salida` | `"zh-CN" \| "en" \| "es"` | `"zh-CN"` | |
-| `pasajeros` | `int` | `2` | 1 a 20. |
-| `presupuesto_usd` | `float` | `1500.0` | Mayor que 0. |
+| `destination` | `str` | — (obligatorio) | 1 a 120 caracteres. |
+| `output_language` | `"zh-CN" \| "en" \| "es"` | `"zh-CN"` | |
+| `passengers` | `int` | `2` | 1 a 20. |
+| `budget_usd` | `float` | `1500.0` | Mayor que 0. |
 
 ```json
-{"destino": "Patagonia", "idioma_salida": "zh-CN", "pasajeros": 2, "presupuesto_usd": 1500.0}
+{"destination": "Patagonia", "output_language": "zh-CN", "passengers": 2, "budget_usd": 1500.0}
 ```
 
 ### 3.2 `TravelSearchResponse` (`200 OK`)
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `consulta` | `TravelSearchRequest` | Eco de la petición con los valores por defecto aplicados. |
-| `resultados` | `list[TravelPackage]` | Los paquetes del catálogo, en orden fijo. |
-| `nota_liquidacion` | `str` | Texto fijo: `Reserva instantánea vía webhook con retención automática de comisión.` |
+| `query` | `TravelSearchRequest` | Eco de la petición con los valores por defecto aplicados. |
+| `results` | `list[TravelPackage]` | Los paquetes del catálogo, en orden fijo. |
+| `settlement_note` | `str` | Texto fijo: `Indicative catalog: prices and slots are not live availability, and there is no online booking.` |
 
 `TravelPackage`:
 
 | Campo | Tipo |
 |---|---|
-| `id_paquete` | `str` |
-| `destino` | `str` |
-| `titulo_localizado` | `str` |
-| `precio_neto_usd` | `float` |
-| `comision_plataforma_pct` | `float` |
-| `metodos_pago_habilitados` | `list[str]` |
-| `cupos_disponibles` | `int` |
+| `package_id` | `str` |
+| `destination` | `str` |
+| `localized_title` | `str` |
+| `net_price_usd` | `float` |
+| `platform_fee_pct` | `float` |
+| `payment_methods` | `list[str]` |
+| `available_slots` | `int` |
 
 ## 4. Lógica de Negocio y Fuentes Externas
 
@@ -75,51 +92,51 @@ No admite campos adicionales. Se recortan los espacios de los extremos.
 
 1. El gateway aplica el rate-limit y autoriza con `method = "free"`.
 2. FastAPI valida el cuerpo (`422` si falla).
-3. Devolver los dos paquetes del catálogo (4.2) con el título según `idioma_salida`.
+3. Devolver los dos paquetes del catálogo (4.2) con el título según `output_language`.
 
 No hay fuentes externas, timeouts ni fallback.
 
 ### 4.2 Catálogo
 
-| `id_paquete` | `destino` | `precio_neto_usd` | `comision_plataforma_pct` | `metodos_pago_habilitados` | `cupos_disponibles` |
+| `package_id` | `destination` | `net_price_usd` | `platform_fee_pct` | `payment_methods` | `available_slots` |
 |---|---|---|---|---|---|
 | `PAT-GLACIER-VIP-01` | `El Calafate & Ushuaia (Patagonia)` | 1420.0 | 15.0 | Alipay, WeChat Pay, USDC, Stripe | 4 |
-| `AFR-SAFARI-LUX-02` | `Masái Mara (Kenia) - Conexión Europa` | 2150.0 | 14.0 | Alipay, WeChat Pay, USDC | 2 |
+| `AFR-SAFARI-LUX-02` | `Maasai Mara (Kenya) - Europe connection` | 2150.0 | 14.0 | Alipay, WeChat Pay, USDC | 2 |
 
-`titulo_localizado`:
+`localized_title`:
 
-| `id_paquete` | `zh-CN` | `en` y `es` |
-|---|---|---|
-| `PAT-GLACIER-VIP-01` | `阿根廷巴塔哥尼亚冰川私人定制摄影之旅 (4天3晚)` | `Expedición Privada Glaciares Patagonia (4D/3N)` |
-| `AFR-SAFARI-LUX-02` | `肯尼亚马赛马拉奢华帐篷野生动物观察之旅` | `Safari Fotográfico Privado Masái Mara` |
+| `package_id` | `zh-CN` | `en` | `es` |
+|---|---|---|---|
+| `PAT-GLACIER-VIP-01` | `阿根廷巴塔哥尼亚冰川私人定制摄影之旅 (4天3晚)` | `Private Patagonia Glacier Expedition (4D/3N)` | `Expedición Privada Glaciares Patagonia (4D/3N)` |
+| `AFR-SAFARI-LUX-02` | `肯尼亚马赛马拉奢华帐篷野生动物观察之旅` | `Private Photo Safari in the Maasai Mara` | `Safari Fotográfico Privado Masái Mara` |
 
 ### 4.3 Reglas de decisión
 
-- `idioma_salida = "zh-CN"` → título en mandarín. Cualquier otro valor aceptado → título en español (no existe traducción al inglés).
-- `destino`, `pasajeros` y `presupuesto_usd` se validan y se devuelven en `consulta`, pero no filtran los resultados.
+- `output_language` elige el título: `zh-CN` mandarín, `en` inglés, `es` español.
+- `destination`, `passengers` y `budget_usd` se validan y se devuelven en `query`, pero no filtran los resultados.
 
 ### 4.4 Limitaciones conocidas
 
-- `cupos_disponibles` y los precios son valores fijos, no disponibilidad real.
-- `nota_liquidacion` describe una reserva por webhook que no está implementada.
+- `available_slots` y los precios son valores fijos, no disponibilidad real.
 
 ## 5. Matriz de Errores HTTP
 
 | HTTP | `error` | Cuándo |
 |---|---|---|
 | `402` | — | Nunca: la ruta es gratuita. |
-| `422` | — (formato FastAPI) | `destino` faltante, vacío o demasiado largo; idioma no soportado; `pasajeros` fuera de 1 a 20; `presupuesto_usd` ≤ 0; campo adicional; tipo incorrecto. |
+| `422` | — (formato FastAPI) | `destination` faltante, vacío o demasiado largo; idioma no soportado; `passengers` fuera de 1 a 20; `budget_usd` ≤ 0; campo adicional; tipo incorrecto. |
 | `429` | `rate_limit_exceeded` | Ver spec 00. |
 | `503` | — | Nunca: no hay fuentes externas. |
 
 ## 6. Criterios de Aceptación (Checklist QA)
 
-- [ ] **TB-01** Camino feliz sin headers de pago: `200` con los dos paquetes en orden, títulos en mandarín y `nota_liquidacion` fija.
-- [ ] **TB-02** Solo `destino`: `consulta` muestra los valores por defecto (`zh-CN`, 2, 1500.0).
-- [ ] **TB-03** `idioma_salida = "es"` y `"en"` → títulos en español.
-- [ ] **TB-04** `destino`, `pasajeros` y `presupuesto_usd` no cambian `resultados`.
+- [ ] **TB-01** Camino feliz sin headers de pago: `200` con los dos paquetes en orden, títulos en mandarín y `settlement_note` fija.
+- [ ] **TB-02** Solo `destination`: `query` muestra los valores por defecto (`zh-CN`, 2, 1500.0).
+- [ ] **TB-03** `output_language = "es"` → títulos en español; `"en"` → títulos en inglés.
+- [ ] **TB-04** `destination`, `passengers` y `budget_usd` no cambian `results`.
 - [ ] **TB-05** Con `X-API-Key` válida no se descuentan créditos ni se escribe en `cobros`; con una API key inventada o un `X-Payment-Tx` cualquiera responde `200` igual y no llama a ningún RPC.
-- [ ] **TB-06** Cuerpos inválidos → `422`: sin `destino`, `destino` vacío o de 121 caracteres, idioma `fr`, `pasajeros` 0 y 21, `presupuesto_usd` 0 y negativo, campo adicional, tipo incorrecto.
-- [ ] **TB-07** Límites válidos: `pasajeros` 1 y 20, `destino` de 120 caracteres.
+- [ ] **TB-06** Cuerpos inválidos → `422`: sin `destination`, `destination` vacío o de 121 caracteres, idioma `fr`, `passengers` 0 y 21, `budget_usd` 0 y negativo, campo adicional, tipo incorrecto.
+- [ ] **TB-07** Límites válidos: `passengers` 1 y 20, `destination` de 120 caracteres.
 - [ ] **TB-08** Superado el rate-limit → `429 rate_limit_exceeded`.
-- [ ] **TB-09** `GET /mcp/tools` incluye `search_china_ready_travel` con `endpoint = "/v1/travel-bridge"`, `price_usdc = "0"`, `credits = 0`, `networks = []` y `destino` como único campo obligatorio; `llms.txt` documenta la ruta como gratuita.
+- [ ] **TB-10** Los nombres de campo de 1.0.0 (`destino`, `idioma_salida`…) se rechazan con `422`.
+- [ ] **TB-09** `GET /mcp/tools` incluye `search_china_ready_travel` con `endpoint = "/v1/travel-bridge"`, `price_usdc = "0"`, `credits = 0`, `networks = []` y `destination` como único campo obligatorio; `llms.txt` documenta la ruta como gratuita.

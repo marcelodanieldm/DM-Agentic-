@@ -16,7 +16,7 @@ class OracleLatamQuery(BaseModel):
 
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{"country": "AR"}]})
 
-    country: Country = Field(default="AR", description="País: 'AR' (Argentina), 'BR' (Brasil) o 'MX' (México).")
+    country: Country = Field(default="AR", description="Country: 'AR' (Argentina), 'BR' (Brazil) or 'MX' (Mexico).")
 
 
 class OracleLatamResponse(BaseModel):

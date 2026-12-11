@@ -25,7 +25,7 @@
 | Precio M2M (`x402`) | **0.10 USDC**, pagadero en `base` o `solana`, comprobante en `X-Payment-Tx` |
 | Clientes con `X-API-Key` | **2 créditos** por llamada exitosa |
 | Herramienta MCP | `scan_pre_trade_risk` |
-| Descripción MCP | `Escanea un token de Base o Solana con GoPlus Security y devuelve un veredicto SAFE, CAUTION o REJECT con las banderas de riesgo detectadas.` |
+| Descripción MCP | `Scans a Base or Solana token with GoPlus Security and returns a SAFE, CAUTION or REJECT verdict with the risk flags found.` (en inglés desde la spec 06) |
 
 El cobro lo ejecuta el Core Gateway; este módulo no contiene lógica de cobro.
 

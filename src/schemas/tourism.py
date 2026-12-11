@@ -16,8 +16,8 @@ class ChinaAdaptRequest(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "experience_title": "Expedición privada a glaciares de la Patagonia",
-                    "description_es_en": "Cuatro días con guía bilingüe y navegación frente al glaciar Perito Moreno.",
+                    "experience_title": "Private Patagonia glacier expedition",
+                    "description_es_en": "Four days with a bilingual guide and a boat trip facing the Perito Moreno glacier.",
                     "net_price_usd": 1420.0,
                     "destination_region": "LATAM",
                 }
@@ -25,19 +25,19 @@ class ChinaAdaptRequest(BaseModel):
         },
     )
 
-    experience_title: str = Field(min_length=1, max_length=200, description="Título de la experiencia.")
+    experience_title: str = Field(min_length=1, max_length=200, description="Title of the experience.")
     description_es_en: str = Field(
         min_length=1,
         max_length=4000,
-        description="Descripción de la experiencia en español o inglés.",
+        description="Description of the experience in Spanish or English.",
     )
     net_price_usd: float = Field(
         gt=0,
         le=1_000_000_000,
         allow_inf_nan=False,
-        description="Precio neto en dólares, mayor que 0.",
+        description="Net price in US dollars, greater than 0.",
     )
-    destination_region: DestinationRegion = Field(description="Región del destino.")
+    destination_region: DestinationRegion = Field(description="Region of the destination.")
 
 
 class ChinaListing(BaseModel):

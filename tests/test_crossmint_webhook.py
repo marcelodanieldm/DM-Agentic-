@@ -234,6 +234,10 @@ async def test_cm11_completed_payment_emails_key_and_credits_1000(order_hook: Or
     assert email["to"] == [BUYER_EMAIL]
     key = next(token for token in email["text"].split() if token.startswith("sk_live_"))
     assert hashlib.sha256(key.encode("utf-8")).hexdigest() == rows[0]["key_hash"]
+    # Spec 06, L-05: inglés primero, español debajo.
+    assert email["subject"] == "Your DM Agentic API key"
+    assert email["text"].index("Your API key:") < email["text"].index("Tu API key:")
+    assert "Credits included: 1000" in email["text"]
     assert fiat_order_rows(order_hook.db_path) == [(ORDER_ID, rows[0]["key_hash"])]
 
 

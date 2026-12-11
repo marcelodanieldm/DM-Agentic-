@@ -16,24 +16,24 @@ from src.services.oracle_latam_service import fetch_quote
 
 ROUTE = "/v1/oracle-latam"
 
-router = APIRouter(tags=["Verticales"])
+router = APIRouter(tags=["Services"])
 
 
 @router.get(
     ROUTE,
     response_model=OracleLatamResponse,
-    summary="Oráculo cambiario de Argentina, Brasil y México",
+    summary="FX oracle for Argentina, Brazil and Mexico",
     description=(
-        "Devuelve la tasa oficial, la tasa cripto, la brecha porcentual y una señal de arbitraje. "
-        "Los datos se guardan en caché durante 60 segundos. "
-        "Cuesta 0.15 USDC vía x402 (`X-Payment-Tx`) o 3 créditos (`X-API-Key`). "
-        "Solo se cobra si la respuesta es 200."
+        "Returns the official rate, the crypto rate, the percentage spread and an arbitrage signal. "
+        "Data is cached for 60 seconds. "
+        "Costs 0.15 USDC via x402 (`X-Payment-Tx`) or 3 credits (`X-API-Key`). "
+        "You are charged only when the response is 200."
     ),
     responses={
-        401: {"model": ErrorResponse, "description": "API key desconocida."},
-        402: {"model": PaymentRequiredResponse, "description": "Falta el pago, es inválido o no hay créditos."},
-        429: {"model": ErrorResponse, "description": "Límite de peticiones excedido."},
-        503: {"model": ErrorResponse, "description": "Una fuente cambiaria o el nodo RPC no respondieron. No se cobra."},
+        401: {"model": ErrorResponse, "description": "Unknown API key."},
+        402: {"model": PaymentRequiredResponse, "description": "Payment missing or invalid, or not enough credits."},
+        429: {"model": ErrorResponse, "description": "Rate limit exceeded."},
+        503: {"model": ErrorResponse, "description": "An FX source or the RPC node did not respond. Not charged."},
     },
 )
 async def oracle_latam(

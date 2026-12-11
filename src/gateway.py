@@ -46,7 +46,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.3.0"
+SERVICE_VERSION = "1.4.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
@@ -79,22 +79,22 @@ PRICING: dict[str, RoutePrice] = {
 }
 
 _MESSAGES: dict[str, str] = {
-    "invalid_api_key": "La API key no existe o fue revocada.",
-    "payment_required": "Pague en USDC y reenvíe con X-Payment-Tx, o use X-API-Key.",
-    "insufficient_credits": "Créditos insuficientes para esta ruta.",
-    "invalid_payment_proof": "X-Payment-Tx debe tener el formato <network>:<tx_ref> para una red ofrecida.",
-    "payment_already_used": "Ese comprobante de pago ya fue utilizado.",
-    "payment_not_confirmed": "La transacción no acredita el importe exigido en la billetera del servicio.",
-    "not_found": "La fuente externa no tiene datos del recurso solicitado. No se realizó ningún cobro.",
-    "rate_limit_exceeded": "Demasiadas peticiones. Reintente más tarde.",
-    "pricing_not_configured": "La ruta no tiene precio configurado.",
-    "internal_error": "Error interno. No se realizó ningún cobro.",
-    "payment_verification_unavailable": "No se pudo verificar el pago on-chain. No se realizó ningún cobro; reintente.",
-    "upstream_unavailable": "La fuente externa no respondió. No se realizó ningún cobro; reintente.",
-    "database_unavailable": "La base de datos no responde. Reintente más tarde.",
-    "webhook_not_configured": "El webhook de pagos no está configurado.",
-    "invalid_signature": "La firma del webhook falta o no es válida.",
-    "invalid_payload": "El cuerpo del webhook no tiene el formato esperado.",
+    "invalid_api_key": "The API key does not exist or was revoked.",
+    "payment_required": "Pay in USDC and retry with X-Payment-Tx, or use X-API-Key.",
+    "insufficient_credits": "Not enough credits for this route.",
+    "invalid_payment_proof": "X-Payment-Tx must use the format <network>:<tx_ref> for an offered network.",
+    "payment_already_used": "This payment proof was already used.",
+    "payment_not_confirmed": "The transaction does not credit the required amount to the service wallet.",
+    "not_found": "The external source has no data for the requested resource. Nothing was charged.",
+    "rate_limit_exceeded": "Too many requests. Try again later.",
+    "pricing_not_configured": "This route has no price configured.",
+    "internal_error": "Internal error. Nothing was charged.",
+    "payment_verification_unavailable": "The on-chain payment could not be verified. Nothing was charged; try again.",
+    "upstream_unavailable": "The external source did not respond. Nothing was charged; try again.",
+    "database_unavailable": "The database is not responding. Try again later.",
+    "webhook_not_configured": "The payment webhook is not configured.",
+    "invalid_signature": "The webhook signature is missing or invalid.",
+    "invalid_payload": "The webhook body does not have the expected format.",
 }
 
 _BASE_TX_HASH = re.compile(r"0x[0-9a-fA-F]{64}")
@@ -220,10 +220,10 @@ async def _is_payment_confirmed(request: Request, network: Network, tx_ref: str,
 
 async def verify_payment_or_credits(
     request: Request,
-    x_api_key: Annotated[str | None, Header(alias="X-API-Key", description="API key prepaga.")] = None,
+    x_api_key: Annotated[str | None, Header(alias="X-API-Key", description="Prepaid API key.")] = None,
     x_payment_tx: Annotated[
         str | None,
-        Header(alias="X-Payment-Tx", description="Comprobante x402: `base:<tx_hash>` o `solana:<signature>`."),
+        Header(alias="X-Payment-Tx", description="x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."),
     ] = None,
 ) -> PaymentContext:
     """Dependencia de cobro dual. Autoriza; la liquidación ocurre tras una respuesta 2xx."""
@@ -418,7 +418,7 @@ async def _gateway_middleware(request: Request, call_next: Callable[[Request], A
 system_router = APIRouter()
 
 
-@system_router.get("/health", response_model=LivenessResponse, tags=["Sistema"], summary="Liveness con verificación de SQLite")
+@system_router.get("/health", response_model=LivenessResponse, tags=["System"], summary="Liveness check, including SQLite")
 async def liveness(request: Request) -> LivenessResponse:
     try:
         request.app.state.ledger.ping()
@@ -428,7 +428,7 @@ async def liveness(request: Request) -> LivenessResponse:
     return LivenessResponse(version=SERVICE_VERSION)
 
 
-@system_router.get("/", response_model=HealthResponse, tags=["Sistema"], summary="Estado del servicio y precios")
+@system_router.get("/", response_model=HealthResponse, tags=["System"], summary="Service status and prices")
 async def health() -> HealthResponse:
     return HealthResponse(
         service=SERVICE_NAME,
@@ -445,8 +445,8 @@ async def health() -> HealthResponse:
 @system_router.get(
     "/llms.txt",
     response_class=PlainTextResponse,
-    tags=["Descubrimiento IA"],
-    summary="Guía de consumo para agentes de IA",
+    tags=["AI discovery"],
+    summary="Usage guide for AI agents",
 )
 async def llms_txt(request: Request) -> PlainTextResponse:
     return PlainTextResponse(request.app.state.llms_txt)
@@ -483,8 +483,8 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
         title=SERVICE_NAME,
         version=SERVICE_VERSION,
         description=(
-            "Hub de servicios para agentes con cobro dual: micropagos x402 en USDC (Base y Solana) "
-            "o créditos prepagos con X-API-Key."
+            "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) "
+            "or prepaid credits with X-API-Key."
         ),
         lifespan=lifespan,
     )

@@ -2,16 +2,16 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DM Agentic Hub",
-    "description": "Hub de servicios para agentes con cobro dual: micropagos x402 en USDC (Base y Solana) o créditos prepagos con X-API-Key.",
-    "version": "1.3.0"
+    "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
+    "version": "1.4.0"
   },
   "paths": {
     "/health": {
       "get": {
         "tags": [
-          "Sistema"
+          "System"
         ],
-        "summary": "Liveness con verificación de SQLite",
+        "summary": "Liveness check, including SQLite",
         "operationId": "liveness_health_get",
         "responses": {
           "200": {
@@ -30,9 +30,9 @@
     "/": {
       "get": {
         "tags": [
-          "Sistema"
+          "System"
         ],
-        "summary": "Estado del servicio y precios",
+        "summary": "Service status and prices",
         "operationId": "health__get",
         "responses": {
           "200": {
@@ -51,9 +51,9 @@
     "/llms.txt": {
       "get": {
         "tags": [
-          "Descubrimiento IA"
+          "AI discovery"
         ],
-        "summary": "Guía de consumo para agentes de IA",
+        "summary": "Usage guide for AI agents",
         "operationId": "llms_txt_llms_txt_get",
         "responses": {
           "200": {
@@ -74,7 +74,7 @@
         "tags": [
           "MCP"
         ],
-        "summary": "Manifiesto de herramientas para agentes",
+        "summary": "Tool manifest for agents",
         "operationId": "list_tools_mcp_tools_get",
         "responses": {
           "200": {
@@ -93,10 +93,10 @@
     "/v1/pre-trade": {
       "post": {
         "tags": [
-          "Verticales"
+          "Services"
         ],
-        "summary": "Escáner Pre-Trade de tokens (Base y Solana)",
-        "description": "Consulta GoPlus Security y devuelve un veredicto determinista SAFE, CAUTION o REJECT. Cuesta 0.10 USDC vía x402 (`X-Payment-Tx`) o 2 créditos (`X-API-Key`). Solo se cobra si la respuesta es 200.",
+        "summary": "Pre-trade token risk scanner (Base and Solana)",
+        "description": "Queries GoPlus Security and returns a deterministic SAFE, CAUTION or REJECT verdict. Costs 0.10 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "pre_trade_v1_pre_trade_post",
         "parameters": [
           {
@@ -112,10 +112,10 @@
                   "type": "null"
                 }
               ],
-              "description": "API key prepaga.",
+              "description": "Prepaid API key.",
               "title": "X-Api-Key"
             },
-            "description": "API key prepaga."
+            "description": "Prepaid API key."
           },
           {
             "name": "X-Payment-Tx",
@@ -130,10 +130,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`.",
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
               "title": "X-Payment-Tx"
             },
-            "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`."
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
           }
         ],
         "requestBody": {
@@ -158,7 +158,7 @@
             }
           },
           "401": {
-            "description": "API key desconocida.",
+            "description": "Unknown API key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -168,7 +168,7 @@
             }
           },
           "402": {
-            "description": "Falta el pago, es inválido o no hay créditos.",
+            "description": "Payment missing or invalid, or not enough credits.",
             "content": {
               "application/json": {
                 "schema": {
@@ -178,7 +178,7 @@
             }
           },
           "404": {
-            "description": "GoPlus no tiene datos del token. No se cobra.",
+            "description": "GoPlus has no data for the token. Not charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -188,7 +188,7 @@
             }
           },
           "429": {
-            "description": "Límite de peticiones excedido.",
+            "description": "Rate limit exceeded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -198,7 +198,7 @@
             }
           },
           "503": {
-            "description": "GoPlus o el nodo RPC no respondieron. No se cobra.",
+            "description": "GoPlus or the RPC node did not respond. Not charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -223,10 +223,10 @@
     "/v1/audit-llm": {
       "post": {
         "tags": [
-          "Verticales"
+          "Services"
         ],
-        "summary": "Auditor de alucinaciones y guardrails",
-        "description": "Evalúa si la respuesta de un agente está respaldada por su contexto fuente y libre de datos sensibles. Cuesta 0.03 USDC vía x402 (`X-Payment-Tx`) o 1 crédito (`X-API-Key`). Solo se cobra si la respuesta es 200.",
+        "summary": "Hallucination and guardrail auditor",
+        "description": "Checks whether an agent's answer is supported by its source context and free of sensitive data. Costs 0.03 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "audit_llm_v1_audit_llm_post",
         "parameters": [
           {
@@ -242,10 +242,10 @@
                   "type": "null"
                 }
               ],
-              "description": "API key prepaga.",
+              "description": "Prepaid API key.",
               "title": "X-Api-Key"
             },
-            "description": "API key prepaga."
+            "description": "Prepaid API key."
           },
           {
             "name": "X-Payment-Tx",
@@ -260,10 +260,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`.",
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
               "title": "X-Payment-Tx"
             },
-            "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`."
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
           }
         ],
         "requestBody": {
@@ -288,7 +288,7 @@
             }
           },
           "401": {
-            "description": "API key desconocida.",
+            "description": "Unknown API key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -298,7 +298,7 @@
             }
           },
           "402": {
-            "description": "Falta el pago, es inválido o no hay créditos.",
+            "description": "Payment missing or invalid, or not enough credits.",
             "content": {
               "application/json": {
                 "schema": {
@@ -308,7 +308,7 @@
             }
           },
           "429": {
-            "description": "Límite de peticiones excedido.",
+            "description": "Rate limit exceeded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -318,7 +318,7 @@
             }
           },
           "503": {
-            "description": "Gemini o el nodo RPC no respondieron. No se cobra.",
+            "description": "Gemini or the RPC node did not respond. Not charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -343,10 +343,10 @@
     "/v1/oracle-latam": {
       "get": {
         "tags": [
-          "Verticales"
+          "Services"
         ],
-        "summary": "Oráculo cambiario de Argentina, Brasil y México",
-        "description": "Devuelve la tasa oficial, la tasa cripto, la brecha porcentual y una señal de arbitraje. Los datos se guardan en caché durante 60 segundos. Cuesta 0.15 USDC vía x402 (`X-Payment-Tx`) o 3 créditos (`X-API-Key`). Solo se cobra si la respuesta es 200.",
+        "summary": "FX oracle for Argentina, Brazil and Mexico",
+        "description": "Returns the official rate, the crypto rate, the percentage spread and an arbitrage signal. Data is cached for 60 seconds. Costs 0.15 USDC via x402 (`X-Payment-Tx`) or 3 credits (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "oracle_latam_v1_oracle_latam_get",
         "parameters": [
           {
@@ -360,11 +360,11 @@
                 "MX"
               ],
               "type": "string",
-              "description": "País: 'AR' (Argentina), 'BR' (Brasil) o 'MX' (México).",
+              "description": "Country: 'AR' (Argentina), 'BR' (Brazil) or 'MX' (Mexico).",
               "default": "AR",
               "title": "Country"
             },
-            "description": "País: 'AR' (Argentina), 'BR' (Brasil) o 'MX' (México)."
+            "description": "Country: 'AR' (Argentina), 'BR' (Brazil) or 'MX' (Mexico)."
           },
           {
             "name": "X-API-Key",
@@ -379,10 +379,10 @@
                   "type": "null"
                 }
               ],
-              "description": "API key prepaga.",
+              "description": "Prepaid API key.",
               "title": "X-Api-Key"
             },
-            "description": "API key prepaga."
+            "description": "Prepaid API key."
           },
           {
             "name": "X-Payment-Tx",
@@ -397,10 +397,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`.",
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
               "title": "X-Payment-Tx"
             },
-            "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`."
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
           }
         ],
         "responses": {
@@ -415,7 +415,7 @@
             }
           },
           "401": {
-            "description": "API key desconocida.",
+            "description": "Unknown API key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -425,7 +425,7 @@
             }
           },
           "402": {
-            "description": "Falta el pago, es inválido o no hay créditos.",
+            "description": "Payment missing or invalid, or not enough credits.",
             "content": {
               "application/json": {
                 "schema": {
@@ -435,7 +435,7 @@
             }
           },
           "429": {
-            "description": "Límite de peticiones excedido.",
+            "description": "Rate limit exceeded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -445,7 +445,7 @@
             }
           },
           "503": {
-            "description": "Una fuente cambiaria o el nodo RPC no respondieron. No se cobra.",
+            "description": "An FX source or the RPC node did not respond. Not charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -470,10 +470,10 @@
     "/v1/tourism/china-adapt": {
       "post": {
         "tags": [
-          "Verticales"
+          "Services"
         ],
-        "summary": "Adaptación de una experiencia turística al mercado chino",
-        "description": "Genera título y ficha para Xiaohongshu en chino simplificado y un precio de venta sugerido en yuanes. Cuesta 0.20 USDC vía x402 (`X-Payment-Tx`) o 4 créditos (`X-API-Key`). Solo se cobra si la respuesta es 200.",
+        "summary": "Adapt a travel experience for the Chinese market",
+        "description": "Generates a Xiaohongshu title and listing in Simplified Chinese and a suggested retail price in yuan. Costs 0.20 USDC via x402 (`X-Payment-Tx`) or 4 credits (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "china_adapt_v1_tourism_china_adapt_post",
         "parameters": [
           {
@@ -489,10 +489,10 @@
                   "type": "null"
                 }
               ],
-              "description": "API key prepaga.",
+              "description": "Prepaid API key.",
               "title": "X-Api-Key"
             },
-            "description": "API key prepaga."
+            "description": "Prepaid API key."
           },
           {
             "name": "X-Payment-Tx",
@@ -507,10 +507,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`.",
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
               "title": "X-Payment-Tx"
             },
-            "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`."
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
           }
         ],
         "requestBody": {
@@ -535,7 +535,7 @@
             }
           },
           "401": {
-            "description": "API key desconocida.",
+            "description": "Unknown API key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -545,7 +545,7 @@
             }
           },
           "402": {
-            "description": "Falta el pago, es inválido o no hay créditos.",
+            "description": "Payment missing or invalid, or not enough credits.",
             "content": {
               "application/json": {
                 "schema": {
@@ -555,7 +555,7 @@
             }
           },
           "429": {
-            "description": "Límite de peticiones excedido.",
+            "description": "Rate limit exceeded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -565,7 +565,7 @@
             }
           },
           "503": {
-            "description": "Gemini o el nodo RPC no respondieron. No se cobra.",
+            "description": "Gemini or the RPC node did not respond. Not charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -590,10 +590,10 @@
     "/v1/travel-bridge": {
       "post": {
         "tags": [
-          "Verticales"
+          "Services"
         ],
-        "summary": "Catálogo turístico con títulos en mandarín",
-        "description": "Devuelve un catálogo fijo de paquetes turísticos con título en mandarín o español. Consulta gratuita: no requiere `X-Payment-Tx` ni `X-API-Key`.",
+        "summary": "Travel catalog with titles in Mandarin, English or Spanish",
+        "description": "Returns a fixed catalog of travel packages with titles in Mandarin, English or Spanish. Free to call: needs neither `X-Payment-Tx` nor `X-API-Key`.",
         "operationId": "travel_bridge_v1_travel_bridge_post",
         "parameters": [
           {
@@ -609,10 +609,10 @@
                   "type": "null"
                 }
               ],
-              "description": "API key prepaga.",
+              "description": "Prepaid API key.",
               "title": "X-Api-Key"
             },
-            "description": "API key prepaga."
+            "description": "Prepaid API key."
           },
           {
             "name": "X-Payment-Tx",
@@ -627,10 +627,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`.",
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
               "title": "X-Payment-Tx"
             },
-            "description": "Comprobante x402: `base:<tx_hash>` o `solana:<signature>`."
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
           }
         ],
         "requestBody": {
@@ -655,7 +655,7 @@
             }
           },
           "429": {
-            "description": "Límite de peticiones excedido.",
+            "description": "Rate limit exceeded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -687,26 +687,26 @@
             "maxLength": 4000,
             "minLength": 1,
             "title": "Prompt",
-            "description": "Pregunta original del usuario final."
+            "description": "Original question from the end user. Any language."
           },
           "source_context": {
             "type": "string",
             "maxLength": 15000,
             "minLength": 1,
             "title": "Source Context",
-            "description": "Contexto fuente contra el que se audita la respuesta."
+            "description": "Source context the answer is audited against. Any language."
           },
           "generated_response": {
             "type": "string",
             "maxLength": 4000,
             "minLength": 1,
             "title": "Generated Response",
-            "description": "Respuesta generada por el agente que se quiere auditar."
+            "description": "Answer generated by the agent, to be audited. Any language."
           },
           "strict_pii_check": {
             "type": "boolean",
             "title": "Strict Pii Check",
-            "description": "Si es true, rechaza la respuesta cuando contiene emails, tarjetas, claves privadas o documentos fiscales.",
+            "description": "If true, rejects the answer when it contains emails, card numbers, private keys, IBANs or tax and ID numbers.",
             "default": true
           }
         },
@@ -720,9 +720,9 @@
         "title": "AuditLLMRequest",
         "examples": [
           {
-            "generated_response": "El plazo de devolución es de 30 días desde la compra.",
-            "prompt": "¿Cuál es el plazo de devolución?",
-            "source_context": "Las devoluciones se aceptan dentro de los 30 días posteriores a la compra.",
+            "generated_response": "You can return items within 30 days of purchase.",
+            "prompt": "What is the return window?",
+            "source_context": "Returns are accepted within 30 days of purchase.",
             "strict_pii_check": true
           }
         ]
@@ -801,21 +801,21 @@
             "maxLength": 200,
             "minLength": 1,
             "title": "Experience Title",
-            "description": "Título de la experiencia."
+            "description": "Title of the experience."
           },
           "description_es_en": {
             "type": "string",
             "maxLength": 4000,
             "minLength": 1,
             "title": "Description Es En",
-            "description": "Descripción de la experiencia en español o inglés."
+            "description": "Description of the experience in Spanish or English."
           },
           "net_price_usd": {
             "type": "number",
             "maximum": 1000000000.0,
             "exclusiveMinimum": 0.0,
             "title": "Net Price Usd",
-            "description": "Precio neto en dólares, mayor que 0."
+            "description": "Net price in US dollars, greater than 0."
           },
           "destination_region": {
             "type": "string",
@@ -826,7 +826,7 @@
               "AFRICA"
             ],
             "title": "Destination Region",
-            "description": "Región del destino."
+            "description": "Region of the destination."
           }
         },
         "additionalProperties": false,
@@ -840,9 +840,9 @@
         "title": "ChinaAdaptRequest",
         "examples": [
           {
-            "description_es_en": "Cuatro días con guía bilingüe y navegación frente al glaciar Perito Moreno.",
+            "description_es_en": "Four days with a bilingual guide and a boat trip facing the Perito Moreno glacier.",
             "destination_region": "LATAM",
-            "experience_title": "Expedición privada a glaciares de la Patagonia",
+            "experience_title": "Private Patagonia glacier expedition",
             "net_price_usd": 1420.0
           }
         ]
@@ -1254,14 +1254,14 @@
               "solana"
             ],
             "title": "Network",
-            "description": "Red del token: 'base' o 'solana'."
+            "description": "Token network: 'base' or 'solana'."
           },
           "token_address": {
             "type": "string",
             "maxLength": 44,
             "minLength": 32,
             "title": "Token Address",
-            "description": "Dirección del token. En 'base': contrato EVM, 0x seguido de 40 caracteres hexadecimales. En 'solana': mint en base58 de 32 a 44 caracteres."
+            "description": "Token address. On 'base': EVM contract, 0x followed by 40 hexadecimal characters. On 'solana': base58 mint of 32 to 44 characters."
           }
         },
         "additionalProperties": false,
@@ -1481,123 +1481,123 @@
       },
       "TravelPackage": {
         "properties": {
-          "id_paquete": {
+          "package_id": {
             "type": "string",
-            "title": "Id Paquete"
+            "title": "Package Id"
           },
-          "destino": {
+          "destination": {
             "type": "string",
-            "title": "Destino"
+            "title": "Destination"
           },
-          "titulo_localizado": {
+          "localized_title": {
             "type": "string",
-            "title": "Titulo Localizado"
+            "title": "Localized Title"
           },
-          "precio_neto_usd": {
+          "net_price_usd": {
             "type": "number",
-            "title": "Precio Neto Usd"
+            "title": "Net Price Usd"
           },
-          "comision_plataforma_pct": {
+          "platform_fee_pct": {
             "type": "number",
-            "title": "Comision Plataforma Pct"
+            "title": "Platform Fee Pct"
           },
-          "metodos_pago_habilitados": {
+          "payment_methods": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Metodos Pago Habilitados"
+            "title": "Payment Methods"
           },
-          "cupos_disponibles": {
+          "available_slots": {
             "type": "integer",
-            "title": "Cupos Disponibles"
+            "title": "Available Slots"
           }
         },
         "type": "object",
         "required": [
-          "id_paquete",
-          "destino",
-          "titulo_localizado",
-          "precio_neto_usd",
-          "comision_plataforma_pct",
-          "metodos_pago_habilitados",
-          "cupos_disponibles"
+          "package_id",
+          "destination",
+          "localized_title",
+          "net_price_usd",
+          "platform_fee_pct",
+          "payment_methods",
+          "available_slots"
         ],
         "title": "TravelPackage"
       },
       "TravelSearchRequest": {
         "properties": {
-          "destino": {
+          "destination": {
             "type": "string",
             "maxLength": 120,
             "minLength": 1,
-            "title": "Destino",
-            "description": "Destino buscado. Ej.: Patagonia, Kenia."
+            "title": "Destination",
+            "description": "Destination searched. E.g. Patagonia, Kenya."
           },
-          "idioma_salida": {
+          "output_language": {
             "type": "string",
             "enum": [
               "zh-CN",
               "en",
               "es"
             ],
-            "title": "Idioma Salida",
-            "description": "Idioma del título: 'zh-CN' devuelve mandarín; 'en' y 'es' devuelven español.",
+            "title": "Output Language",
+            "description": "Language of the titles: 'zh-CN' Mandarin, 'en' English, 'es' Spanish.",
             "default": "zh-CN"
           },
-          "pasajeros": {
+          "passengers": {
             "type": "integer",
             "maximum": 20.0,
             "minimum": 1.0,
-            "title": "Pasajeros",
-            "description": "Cantidad de pasajeros.",
+            "title": "Passengers",
+            "description": "Number of passengers.",
             "default": 2
           },
-          "presupuesto_usd": {
+          "budget_usd": {
             "type": "number",
             "exclusiveMinimum": 0.0,
-            "title": "Presupuesto Usd",
-            "description": "Presupuesto total en dólares.",
+            "title": "Budget Usd",
+            "description": "Total budget in US dollars.",
             "default": 1500.0
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "destino"
+          "destination"
         ],
         "title": "TravelSearchRequest",
         "examples": [
           {
-            "destino": "Patagonia",
-            "idioma_salida": "zh-CN",
-            "pasajeros": 2,
-            "presupuesto_usd": 1500.0
+            "budget_usd": 1500.0,
+            "destination": "Patagonia",
+            "output_language": "zh-CN",
+            "passengers": 2
           }
         ]
       },
       "TravelSearchResponse": {
         "properties": {
-          "consulta": {
+          "query": {
             "$ref": "#/components/schemas/TravelSearchRequest"
           },
-          "resultados": {
+          "results": {
             "items": {
               "$ref": "#/components/schemas/TravelPackage"
             },
             "type": "array",
-            "title": "Resultados"
+            "title": "Results"
           },
-          "nota_liquidacion": {
+          "settlement_note": {
             "type": "string",
-            "title": "Nota Liquidacion"
+            "title": "Settlement Note"
           }
         },
         "type": "object",
         "required": [
-          "consulta",
-          "resultados",
-          "nota_liquidacion"
+          "query",
+          "results",
+          "settlement_note"
         ],
         "title": "TravelSearchResponse"
       },

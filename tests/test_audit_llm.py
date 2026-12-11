@@ -604,6 +604,38 @@ def test_gr19b_email_detection_edge_cases(text: str, found: bool) -> None:
     assert contains_pii(text) is found
 
 
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("IBAN ES91 2100 0418 4502 0005 1332, thanks", True),
+        ("Konto DE89370400440532013000.", True),
+        ("Pay to GB82 WEST 1234 5698 7654 32 IBAN", True),
+        ("IBAN ES91 2100 0418 4502 0005 1333", False),
+        ("XX91 2100 0418 4502 0005 1332", False),
+        ("Flight AR1234 leaves at 10", False),
+        ("DNI 12345678Z", True),
+        ("NIF 12345678-Z", True),
+        ("DNI 12345678A", False),
+        ("NIE X1234567L", True),
+        ("NIE Y1234567X", True),
+        ("NIE X1234567A", False),
+    ],
+)
+def test_gr19c_eu_identifiers_detection(text: str, found: bool) -> None:
+    """Spec 02 v1.1.0, sección 6.2: IBAN, DNI/NIF y NIE con su control."""
+    assert contains_pii(text) is found
+
+
+def test_gr19d_eu_patterns_stay_linear() -> None:
+    samples = ["ES12" * 1000, "ES12 " * 800, "X1234567" * 500, "12345678 " * 444]
+
+    started = time.perf_counter()
+    for text in samples:
+        contains_pii(text)
+
+    assert time.perf_counter() - started < 0.5
+
+
 async def test_gr17_response_has_exactly_the_spec_fields(
     gemini_client: httpx.AsyncClient, upstream: respx.MockRouter
 ) -> None:
@@ -638,7 +670,7 @@ async def test_gr18_discovery(client: httpx.AsyncClient) -> None:
     assert schema["properties"]["strict_pii_check"]["default"] is True
 
     text = (await client.get("/llms.txt")).text
-    for fragment in ("POST /v1/audit-llm", "0.03 USDC", "1 crédito", "audit_llm_response", '"generated_response"'):
+    for fragment in ("POST /v1/audit-llm", "0.03 USDC", "1 credit", "audit_llm_response", '"generated_response"'):
         assert fragment in text, fragment
 
     operation = (await client.get("/openapi.json")).json()["paths"][ROUTE]["post"]
