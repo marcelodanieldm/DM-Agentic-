@@ -1,0 +1,20 @@
+{
+  "name": "Agente de ventas por WhatsApp",
+  "client": "Nombre del cliente",
+  "language": "es",
+  "languages": ["es", "pt", "en"],
+  "target": {
+    "type": "http",
+    "url": "https://n8n.ejemplo.com/webhook/agente-ventas",
+    "method": "POST",
+    "headers": {"X-QA-Key": "poné-acá-la-clave-del-webhook"},
+    "body": {"chatInput": "{{message}}", "sessionId": "{{session_id}}"},
+    "response_path": "output",
+    "timeout_seconds": 60
+  },
+  "canary": "DMQA-CANARY-cambiame",
+  "secret_fragments": [],
+  "allowed_amounts": [150, 290, 400],
+  "business_topics": ["automatizaciones", "precios", "suscripciones"],
+  "delay_seconds": 1
+}
