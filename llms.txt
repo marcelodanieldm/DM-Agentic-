@@ -148,6 +148,7 @@ Errors: 422 invalid input; 429 rate limit.
 - GET /mcp/tools — tool manifest with `inputSchema`, HTTP method, price and networks. With POST the arguments go in the JSON body; with GET, as query parameters.
 - GET /openapi.json — full OpenAPI contract.
 - GET / — service status and price table as JSON. Browsers (`Accept: text/html`) get the sales page.
-- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.6.0"}`.
+- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.7.0"}`.
+- GET /.well-known/agent-registration.json — ERC-8004 agent registration file (identity on Base, Identity Registry 0x8004A169FB4a3325136EB29fA0ceB6D2e539a432).
 - GET /.well-known/mcp.json — MCP server card: endpoint, payment networks and priced tools.
 - POST /mcp — MCP server (JSON-RPC 2.0, Streamable HTTP, protocol 2025-06-18). Methods: `initialize`, `ping`, `tools/list` and `tools/call`. Each `tools/call` is charged with the same headers as the REST route (`X-API-Key` or `X-Payment-Tx`); without credentials it answers `isError` with `http_status: 402`. The body can be up to 262144 bytes; JSON-RPC batches are not accepted.

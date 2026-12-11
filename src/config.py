@@ -46,7 +46,19 @@ class Settings(BaseSettings):
     polar_organization_id: str = ""
     polar_benefit_id: str = ""
     polar_api_base_url: str = "https://api.polar.sh"
+    public_base_url: str = "https://agentic.dmglobal.tech"
+    erc8004_agent_id: int | None = Field(default=None, ge=0)
+    erc8004_chain_id: int = 8453
+    erc8004_identity_registry: str = Field(
+        default="0x8004A169FB4a3325136EB29fA0ceB6D2e539a432", pattern=r"^0x[0-9a-fA-F]{40}$"
+    )
     credits_pack_price_usd: Decimal = Field(default=Decimal("0"), ge=0)
+
+    @field_validator("erc8004_agent_id", mode="before")
+    @classmethod
+    def _empty_agent_id_is_none(cls, value: object) -> object:
+        # deploy.yml pasa la variable vacía hasta que el agente se registre.
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("credits_pack_price_usd", mode="before")
     @classmethod

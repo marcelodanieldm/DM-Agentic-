@@ -49,7 +49,7 @@ curl -s "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" -
 
 ## Health checks and agent discovery
 
-- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.6.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
+- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.7.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
 - `GET /.well-known/mcp.json` is the MCP server card. Submit this URL to MCP directories.
 - `POST /mcp` is the MCP endpoint (JSON-RPC 2.0, Streamable HTTP, protocol `2025-06-18`). It is hidden from OpenAPI and documented in `llms.txt`. Verify it after each deploy:
 
@@ -57,6 +57,10 @@ curl -s "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" -
 curl -s https://agentic.dmglobal.tech/health
 curl -s -X POST https://agentic.dmglobal.tech/mcp -H 'Content-Type: application/json' -H 'MCP-Protocol-Version: 2025-06-18' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+## ERC-8004 agent identity
+
+The gateway serves its ERC-8004 registration file at `https://agentic.dmglobal.tech/.well-known/agent-registration.json` (`specs/09-erc8004-identity.spec.md`). To register the agent on Base, the owner calls `register(string agentURI)` on the Identity Registry `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432` from the project wallet, with that URL as `agentURI`. Then store the minted `agentId` as the repository variable `ERC8004_AGENT_ID` and redeploy, so the file lists the on-chain registration.
 
 ## MCP registry
 

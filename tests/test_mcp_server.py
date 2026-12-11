@@ -373,7 +373,7 @@ async def test_api_key_and_payment_proof_never_reach_logs(
 # M-21
 async def test_well_known_card_matches_pricing(client: httpx.AsyncClient) -> None:
     card = (await client.get("/.well-known/mcp.json")).json()
-    assert card["version"] == "1.6.0"
+    assert card["version"] == "1.7.0"
     assert card["transport"] == "streamable-http"
     assert card["protocol_version"] == PROTOCOL
     assert card["endpoint"].endswith("/mcp")

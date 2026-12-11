@@ -47,7 +47,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.6.0"
+SERVICE_VERSION = "1.7.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
@@ -506,7 +506,7 @@ def _configure_logging() -> None:
 
 
 def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClient | None = None) -> FastAPI:
-    from src import mcp_server, webhooks
+    from src import identity, mcp_server, webhooks
     from src.modules import audit_llm, oracle_latam, pre_trade, tourism, travel_bridge
     from src.services.oracle_latam_service import QuoteCache
 
@@ -547,6 +547,7 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
 
     app.include_router(system_router)
     app.include_router(mcp_server.router)
+    app.include_router(identity.router)
     app.include_router(webhooks.router)
     for module in (pre_trade, audit_llm, oracle_latam, tourism, travel_bridge):
         app.include_router(module.router)
