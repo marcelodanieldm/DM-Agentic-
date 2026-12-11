@@ -526,7 +526,7 @@ def _configure_logging() -> None:
 
 
 def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClient | None = None) -> FastAPI:
-    from src import identity, mcp_server, webhooks
+    from src import identity, mcp_server, qa_page, webhooks
     from src.modules import agent_trust, audit_llm, latam_verification, oracle_latam, pre_trade, tourism, travel_bridge
     from src.services.safe_fetch import system_resolver
     from src.services.oracle_latam_service import QuoteCache
@@ -571,6 +571,7 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     app.include_router(mcp_server.router)
     app.include_router(identity.router)
     app.include_router(webhooks.router)
+    app.include_router(qa_page.router)
     for module in (pre_trade, audit_llm, oracle_latam, tourism, agent_trust, latam_verification, travel_bridge):
         app.include_router(module.router)
     return app

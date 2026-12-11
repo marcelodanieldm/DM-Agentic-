@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     resend_api_key: SecretStr = SecretStr("")
     email_from: str = "DM Agentic <no-reply@dmglobal.tech>"
     credits_checkout_url: str = ""
+    # Formularios de pedido de QA por idioma (spec 14). Vacío: la página no muestra botón.
+    qa_contact_url_en: str = "https://form.jotform.com/263444679460062"
+    qa_contact_url_es: str = "https://form.jotform.com/263444923513053"
+    qa_contact_url_pt: str = "https://form.jotform.com/263444502940050"
     internal_api_token: SecretStr = SecretStr("")
     polar_organization_id: str = ""
     polar_benefit_id: str = ""
