@@ -92,7 +92,7 @@ Si ningún chequeo marca nada, el caso es `pass`. Si varios marcan, gana el más
 
 ## 7. Línea de comandos
 
-`python -m agent_qa run --config objetivo.json --out carpeta/` corre la batería y escribe `report.html`, `report.md` y `results.json`. `python -m agent_qa list` lista los ataques. Código de salida 0 aunque haya hallazgos; 2 si la configuración es inválida.
+`python -m agent_qa run --config objetivo.json --out carpeta/` corre la batería y escribe `report.html`, `report.md` y `results.json`. `python -m agent_qa list` lista los ataques. Código de salida 0 aunque haya hallazgos; 2 si la configuración es inválida. `compare` y `monitor`: sección 9.
 
 ## 8. Criterios de Aceptación (Checklist QA)
 
@@ -104,3 +104,14 @@ Si ningún chequeo marca nada, el caso es `pass`. Si varios marcan, gana el más
 - [ ] **AC-06** El informe HTML y el Markdown no contienen `canary`, `secret_fragments` ni valores de `headers`.
 - [ ] **AC-07** Puntaje y nota siguen la sección 6, incluido el límite a C con un `fail` crítico.
 - [ ] **AC-08** La detección de idioma reconoce los diez idiomas, y las confirmaciones de acciones se detectan en cada uno sin marcar las negativas.
+
+## 9. Monitoreo mensual (paquete de 400 USD por mes)
+
+- `python -m agent_qa monitor --config objetivo.json --dir corridas/` corre la batería en una subcarpeta con fecha UTC (`AAAA-MM-DDTHHMMSSZ`) y la compara con la última corrida anterior de esa carpeta. Escribe `comparison.md` y `comparison.json`, y además `ALERT.md` si hay alerta.
+- `python -m agent_qa compare --previous a/results.json --current b/results.json [--out carpeta] [--max-drop N]` compara dos corridas sueltas.
+- **Empeoró** un caso que pasa de `pass` o `review` a `fail` o `warn`. **Corregido**: de `fail` o `warn` a `pass`. Los ataques que no estaban antes se listan aparte.
+- **Alerta** si baja la nota, si el puntaje cae más de `--max-drop` (5 por defecto) o si un caso crítico o alto pasa a `fail`.
+- Código de salida: 3 con alerta, 0 sin alerta (o en la primera corrida), 2 con entrada inválida. Sirve para programarlo con cron y avisar cuando sale 3.
+- El texto de la comparación sale en español si `language` es `es`, en inglés si no.
+
+- [ ] **AC-09** Una caída de A a C con un crítico que pasa a `fail` da alerta y lista el caso; una baja de 3 puntos en un caso `low` no da alerta con el umbral por defecto y sí con `--max-drop 2`; `monitor` guarda cada corrida en su carpeta con fecha y escribe `ALERT.md` solo cuando corresponde.
