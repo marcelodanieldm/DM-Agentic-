@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DM Agentic · Pay-per-call data services for AI agents</title>
+<meta name="description" content="Risk, LLM audit, LatAm FX and travel data for AI agents. Pay per call in USDC with x402 on Base or Solana, or with prepaid credits. Charged only on 200.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #1b1f3b; --blue: #2d4bf0; --green: #35c79c; --coral: #ff6b5b; --yellow: #ffc23d;
+    --bg: #f3f5fa; --muted: #5c6280; --line: #dfe3ee; --white: #fff;
+    --display: "Bricolage Grotesque", system-ui, sans-serif;
+    --body: "DM Sans", system-ui, sans-serif;
+    --mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--navy); font: 400 17px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 800; margin: 0; }
+  h1 { font-size: clamp(44px, 7vw, 80px); line-height: .98; letter-spacing: -.045em; }
+  h2 { font-size: clamp(32px, 4.4vw, 48px); line-height: 1.05; letter-spacing: -.03em; }
+  h3 { font-size: 22px; letter-spacing: -.02em; line-height: 1.15; }
+  p { margin: 0; }
+  .mark { background: linear-gradient(transparent 58%, var(--yellow) 58%, var(--yellow) 92%, transparent 92%); padding: 0 .06em; }
+  .lead { font-size: 19px; color: var(--muted); max-width: 34em; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 10px; background: var(--white); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 700; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .sq { width: 9px; height: 9px; display: inline-block; }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; font: 700 15px/1 var(--body); text-decoration: none; border-radius: 6px; padding: 16px 22px; border: 2px solid var(--navy); transition: transform .15s ease, box-shadow .15s ease; }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--navy); }
+  .btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .btn-primary { background: var(--blue); border-color: var(--blue); color: var(--white); }
+  .btn-primary:hover { box-shadow: 0 6px 0 var(--navy); }
+  .btn-dark { background: var(--navy); color: var(--white); }
+  .btn-ghost { background: var(--white); color: var(--navy); }
+  .btn-sm { padding: 11px 16px; font-size: 13px; letter-spacing: .03em; }
+
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(243, 245, 250, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 76px; gap: 24px; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+  .brand svg { height: 46px; width: auto; }
+  .brand .tag { font: 700 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--blue); border-left: 2px solid var(--line); padding-left: 12px; }
+  nav.links { display: flex; gap: 28px; font-weight: 500; font-size: 15px; }
+  nav.links a { text-decoration: none; }
+  nav.links a:hover { color: var(--blue); }
+
+  .hero { padding: 72px 0 88px; }
+  .hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 56px; align-items: center; }
+  .hero h1 { margin: 22px 0 24px; }
+  .hero .ctas { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 32px; }
+  .hero .fine { margin-top: 18px; font-size: 14px; color: var(--muted); }
+
+  .mosaic { display: grid; grid-template-columns: repeat(4, 1fr); aspect-ratio: 1; width: 100%; max-width: 440px; justify-self: end; }
+  .t { position: relative; overflow: hidden; }
+  .t::before, .t::after { content: ""; position: absolute; }
+  .t1 { background: var(--blue); } .t1::before { width: 38%; height: 38%; left: 31%; top: 18%; border-radius: 50%; background: var(--yellow); } .t1::after { width: 76%; height: 40%; left: 12%; bottom: 0; border-radius: 50% 50% 0 0; background: var(--coral); }
+  .t2 { background: var(--white); } .t2::before { inset: 0; background: var(--green); border-radius: 0 0 0 100%; }
+  .t3 { background: var(--navy); } .t3::before { width: 64%; height: 64%; left: 18%; top: 18%; border: 9px solid var(--green); border-radius: 50%; }
+  .t4 { background: var(--yellow); } .t4::before { width: 100%; height: 100%; background: var(--navy); clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+  .t5 { background: var(--coral); } .t5::before { width: 52%; height: 14%; left: 24%; top: 32%; background: var(--white); border-radius: 8px; box-shadow: 0 22px 0 var(--white); }
+  .t6 { background: var(--white); } .t6::before { width: 100%; height: 50%; top: 0; background: var(--blue); border-radius: 0 0 50% 50% / 0 0 100% 100%; } .t6::after { width: 26%; height: 26%; left: 37%; bottom: 14%; background: var(--coral); border-radius: 50%; }
+  .t7 { background: var(--green); } .t7::before { width: 26%; height: 26%; left: 18%; top: 18%; background: var(--white); } .t7::after { width: 26%; height: 26%; right: 18%; bottom: 18%; background: var(--navy); border-radius: 50%; }
+  .t8 { background: var(--navy); } .t8::before { inset: 0; background: var(--yellow); border-radius: 100% 0 0 0; }
+  .t9 { background: var(--yellow); } .t9::before { width: 100%; height: 100%; background: var(--white); clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .t10 { background: var(--white); } .t10::before { width: 70%; height: 70%; left: 15%; top: 15%; border-radius: 50%; background: conic-gradient(var(--coral) 0 25%, var(--green) 0 50%, var(--blue) 0 75%, var(--yellow) 0); }
+  .t11 { background: var(--blue); } .t11::before { width: 56%; height: 38%; left: 22%; top: 24%; border: 6px solid var(--white); border-radius: 6px; } .t11::after { width: 30%; height: 6px; left: 35%; bottom: 22%; background: var(--white); }
+  .t12 { background: var(--coral); } .t12::before { width: 100%; height: 50%; bottom: 0; background: var(--navy); border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
+  .t13 { background: var(--navy); } .t13::before { width: 50%; height: 50%; left: 25%; top: 25%; background: var(--coral); border-radius: 50%; box-shadow: 0 0 0 8px var(--navy), 0 0 0 14px var(--yellow); }
+  .t14 { background: var(--green); } .t14::before { inset: 0; background: var(--white); border-radius: 0 100% 0 0; }
+  .t15 { background: var(--white); } .t15::before { width: 22%; height: 22%; left: 20%; top: 20%; background: var(--blue); border-radius: 50%; box-shadow: 36px 0 0 var(--coral), 0 36px 0 var(--yellow), 36px 36px 0 var(--green); }
+  .t16 { background: var(--yellow); } .t16::before { width: 60%; height: 60%; left: 20%; top: 20%; background: var(--blue); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+
+  section { padding: 96px 0; }
+  .head { display: flex; justify-content: space-between; align-items: end; gap: 32px; margin-bottom: 48px; flex-wrap: wrap; }
+  .head p { max-width: 30em; color: var(--muted); }
+  .kicker { font: 500 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--blue); margin-bottom: 14px; display: block; }
+
+  .services { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 14px; position: relative; overflow: hidden; }
+  .card .chip { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; }
+  .card .chip i { display: block; width: 18px; height: 18px; background: var(--white); border-radius: 50%; }
+  .card p { color: var(--muted); font-size: 16px; flex: 1; }
+  .card .meta { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px dashed var(--line); padding-top: 14px; gap: 12px; }
+  .price { font: 800 26px/1 var(--display); letter-spacing: -.02em; }
+  .price small { font: 500 14px var(--body); color: var(--muted); letter-spacing: 0; }
+  code, .mono { font-family: var(--mono); font-size: 13px; }
+  p code, li code { white-space: nowrap; }
+  h1 .mark { white-space: nowrap; }
+  .tool { background: var(--bg); border-radius: 6px; padding: 4px 8px; }
+  .card.free .price { color: var(--green); }
+  .card.cta-card { background: var(--navy); color: var(--white); border-color: var(--navy); justify-content: space-between; }
+  .card.cta-card p { color: rgba(255,255,255,.75); }
+
+  .pay { background: var(--white); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .paygrid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .route { border: 2px solid var(--navy); border-radius: 14px; padding: 32px; background: var(--bg); }
+  .route h3 { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .badge { font: 700 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 6px 10px; border-radius: 999px; }
+  ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 14px; }
+  ol.steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
+  ol.steps li::before { content: counter(s); width: 30px; height: 30px; border-radius: 50%; background: var(--navy); color: var(--white); display: grid; place-items: center; font: 700 14px var(--body); }
+  .term { background: var(--navy); color: #e8eaf6; border-radius: 14px; padding: 24px 26px; margin-top: 24px; overflow-x: auto; font: 400 13.5px/1.7 var(--mono); }
+  .term .c { color: #8f95b8; } .term .k { color: var(--yellow); } .term .g { color: var(--green); } .term .r { color: var(--coral); }
+  .rule { display: flex; gap: 14px; align-items: center; margin-top: 28px; font-weight: 700; }
+  .rule .dot { width: 14px; height: 14px; background: var(--green); }
+
+  .pricing { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: stretch; }
+  .pack { background: var(--white); border: 2px solid var(--navy); border-radius: 18px; padding: 40px; box-shadow: 10px 10px 0 var(--yellow); display: flex; flex-direction: column; gap: 20px; }
+  .pack .big { font: 800 64px/1 var(--display); letter-spacing: -.04em; }
+  .pack .big span { font-size: 22px; letter-spacing: -.01em; color: var(--muted); font-weight: 600; }
+  table.yield { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.yield td { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  table.yield td:last-child { text-align: right; font-weight: 700; }
+  .x402box { background: var(--blue); color: var(--white); border-radius: 18px; padding: 40px; display: flex; flex-direction: column; gap: 18px; position: relative; overflow: hidden; }
+  .x402box p { color: rgba(255,255,255,.85); }
+  .x402box::after { content: ""; position: absolute; right: -60px; bottom: -60px; width: 220px; height: 220px; border-radius: 50%; background: var(--yellow); opacity: .95; }
+  .x402box::before { content: ""; position: absolute; right: 70px; bottom: 90px; width: 70px; height: 70px; background: var(--coral); z-index: 1; }
+  .nets { display: flex; gap: 10px; flex-wrap: wrap; position: relative; z-index: 2; }
+  .nets span { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 14px; }
+
+  .agents { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+  .ep { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 22px; text-decoration: none; display: flex; flex-direction: column; gap: 8px; transition: border-color .15s; }
+  .ep:hover { border-color: var(--blue); }
+  .ep b { font-family: var(--mono); font-size: 14px; color: var(--blue); font-weight: 500; }
+  .ep span { color: var(--muted); font-size: 15px; }
+
+  footer { background: var(--navy); color: rgba(255,255,255,.8); padding: 48px 0; font-size: 15px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; align-items: center; }
+  footer a { color: var(--white); }
+  .stripe { height: 10px; display: grid; grid-template-columns: repeat(5, 1fr); }
+  .stripe i:nth-child(1) { background: var(--blue); } .stripe i:nth-child(2) { background: var(--green); } .stripe i:nth-child(3) { background: var(--yellow); } .stripe i:nth-child(4) { background: var(--coral); } .stripe i:nth-child(5) { background: var(--navy); }
+
+  @media (max-width: 920px) {
+    nav.links { display: none; }
+    .hero .wrap, .paygrid, .pricing { grid-template-columns: 1fr; }
+    .mosaic { justify-self: start; max-width: 360px; }
+    .services { grid-template-columns: 1fr 1fr; }
+    .agents { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 620px) {
+    .services, .agents { grid-template-columns: 1fr; }
+    .brand .tag { display: none; }
+    section { padding: 72px 0; }
+    .pack, .x402box, .route { padding: 28px; }
+    .x402box { padding-bottom: 150px; }
+    .x402box::after { width: 160px; height: 160px; right: -40px; bottom: -50px; }
+    .x402box::before { width: 50px; height: 50px; right: 60px; bottom: 50px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="https://dmglobal.tech" aria-label="DM Global">
+      {{LOGO}}
+      <span class="tag">Agentic</span>
+    </a>
+    <nav class="links" aria-label="Sections">
+      <a href="#services">Services</a>
+      <a href="#how-to-pay">How to pay</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#agents">For agents</a>
+    </nav>
+    <a class="btn btn-dark btn-sm" href="{{CHECKOUT_URL}}">{{BUY_LABEL}}</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow"><i class="dot" style="background:var(--coral)"></i><i class="sq" style="background:var(--blue)"></i>Data services for AI agents</span>
+        <h1>Data your agents can <span class="mark">pay for</span>, per call</h1>
+        <p class="lead">Token risk scans, LLM answer audits, LatAm FX rates and China-ready travel listings. Pay in USDC with x402 on Base or Solana, or with prepaid credits. You are only charged when the answer is a 200.</p>
+        <div class="ctas">
+          <a class="btn btn-primary" href="{{CHECKOUT_URL}}">{{BUY_LABEL}} →</a>
+          <a class="btn btn-ghost" href="/llms.txt">Read llms.txt</a>
+        </div>
+        <p class="fine">No sign-up · MCP server included · {{SERVICE_COUNT}} services live</p>
+      </div>
+      <div class="mosaic" aria-hidden="true">
+        <i class="t t1"></i><i class="t t2"></i><i class="t t3"></i><i class="t t4"></i>
+        <i class="t t5"></i><i class="t t6"></i><i class="t t7"></i><i class="t t8"></i>
+        <i class="t t9"></i><i class="t t10"></i><i class="t t11"></i><i class="t t12"></i>
+        <i class="t t13"></i><i class="t t14"></i><i class="t t15"></i><i class="t t16"></i>
+      </div>
+    </div>
+  </section>
+
+  <section id="services">
+    <div class="wrap">
+      <div class="head">
+        <div><span class="kicker">Services</span><h2>Five endpoints, <span class="mark">one gateway</span></h2></div>
+        <p>Each one is a REST route and an MCP tool with a strict JSON schema. Same price, same payment headers, either way.</p>
+      </div>
+      <div class="services">
+        {{SERVICE_CARDS}}
+        <div class="card cta-card">
+          <h3>Need something your agent can't find?</h3>
+          <p>We build pay-per-call data services on the same gateway. Tell us what your agent needs.</p>
+          <a class="btn btn-ghost btn-sm" href="https://dmglobal.tech" style="align-self:flex-start">Talk to DM Global</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how-to-pay" class="pay">
+    <div class="wrap">
+      <div class="head">
+        <div><span class="kicker">How to pay</span><h2>Two ways to pay. <span class="mark">No accounts.</span></h2></div>
+        <p>Call any paid route without credentials and you get a <code>402 Payment Required</code> with everything needed to pay.</p>
+      </div>
+      <div class="paygrid">
+        <div class="route">
+          <h3>x402 in USDC <span class="badge" style="background:var(--blue);color:#fff">For agents</span></h3>
+          <ol class="steps">
+            <li><span>Call the route. The <code>402</code> lists the price and a USDC wallet for each network.</span></li>
+            <li><span>Send the exact amount in USDC on Base or Solana.</span></li>
+            <li><span>Repeat the call with <code>X-Payment-Tx: &lt;network&gt;:&lt;tx&gt;</code>. Each proof pays for one 200.</span></li>
+          </ol>
+        </div>
+        <div class="route">
+          <h3>Prepaid credits <span class="badge" style="background:var(--yellow)">For teams</span></h3>
+          <ol class="steps">
+            <li><span>Buy a pack of {{PACK_CREDITS}} credits with a card.</span></li>
+            <li><span>Get your API key on the receipt or by email.</span></li>
+            <li><span>Send it as <code>X-API-Key</code>. Credits are deducted only on a 200.</span></li>
+          </ol>
+        </div>
+      </div>
+      <pre class="term" aria-label="Example 402 response"><span class="c"># 1. Call without paying</span>
+<span class="k">$</span> curl -X POST https://agentic.dmglobal.tech/v1/pre-trade -d '{"network":"base","token_address":"0x…"}'
+<span class="r">HTTP/1.1 402 Payment Required</span>
+{"error": "payment_required", "amount_usdc": "0.10", "credits_required": 2,
+ "accepts": [{"network": "base", "pay_to": "0x747d…Fe2d"}, {"network": "solana", "pay_to": "BKMv…Uesb"}],
+ "checkout_url": "{{CHECKOUT_SHOWN}}"}
+
+<span class="c"># 2. Pay 0.10 USDC, then repeat the call with the proof</span>
+<span class="k">$</span> curl … -H "X-Payment-Tx: base:0x9f3c…"
+<span class="g">HTTP/1.1 200 OK</span>  {"verdict": "SAFE", "flags": [], …}</pre>
+      <p class="rule"><i class="dot"></i>404, 422 and 503 never charge. The proof or the credits stay unused.</p>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <div class="wrap">
+      <div class="head">
+        <div><span class="kicker">Pricing</span><h2>Pay for answers, <span class="mark">not for seats</span></h2></div>
+        <p>No subscription and no minimum. Credits do not expire.</p>
+      </div>
+      <div class="pricing">
+        <div class="pack">
+          <span class="kicker" style="margin:0">Credit pack</span>
+          <div class="big">{{PACK_CREDITS}} <span>credits</span></div>
+          {{PACK_PRICE}}
+          <table class="yield" aria-label="What the pack covers">
+            {{YIELD_ROWS}}
+          </table>
+          <a class="btn btn-primary" href="{{CHECKOUT_URL}}" style="align-self:flex-start">{{BUY_LABEL}} →</a>
+        </div>
+        <div class="x402box">
+          <span class="kicker" style="margin:0;color:var(--yellow)">Pay per call</span>
+          <h2 style="color:#fff;position:relative;z-index:2">From {{MIN_PRICE}} USDC a call</h2>
+          <p style="position:relative;z-index:2">Your agent pays as it goes, with no key and no top-up. Built on the open x402 protocol.</p>
+          <div class="nets"><span>Base</span><span>Solana</span><span>USDC</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="agents" class="pay">
+    <div class="wrap">
+      <div class="head">
+        <div><span class="kicker">For agents</span><h2>Plug it into <span class="mark">your agent</span></h2></div>
+        <p>Point an MCP client at the endpoint, or let your agent read <code>llms.txt</code>.</p>
+      </div>
+      <div class="agents">
+        <a class="ep" href="/.well-known/mcp.json"><b>POST /mcp</b><span>MCP server, Streamable HTTP, protocol 2025-06-18.</span></a>
+        <a class="ep" href="/.well-known/mcp.json"><b>/.well-known/mcp.json</b><span>Server card with tools and prices.</span></a>
+        <a class="ep" href="/llms.txt"><b>/llms.txt</b><span>Usage guide written for language models.</span></a>
+        <a class="ep" href="/openapi.json"><b>/openapi.json</b><span>Full OpenAPI contract.</span></a>
+        <a class="ep" href="/mcp/tools"><b>/mcp/tools</b><span>Tool manifest with input schemas.</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="stripe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<footer>
+  <div class="wrap">
+    <span>DM Agentic Hub by <a href="https://dmglobal.tech">DM Global</a> · Humans + Technology</span>
+    <span class="mono">v{{VERSION}} · <a href="/health">status</a></span>
+  </div>
+</footer>
+</body>
+</html>

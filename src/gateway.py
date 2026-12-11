@@ -24,7 +24,7 @@ import httpx
 from fastapi import APIRouter, FastAPI, Header, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 
 from src.config import PROJECT_ROOT, Settings, get_settings
 from src.errors import ResourceNotFoundError, UpstreamUnavailableError
@@ -46,7 +46,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.4.0"
+SERVICE_VERSION = "1.5.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
@@ -106,6 +106,7 @@ class PaymentTerms:
     amount_usdc: Decimal
     credits_required: int
     accepts: tuple[PaymentOption, ...]
+    checkout_url: str | None = None
 
 
 class GatewayError(Exception):
@@ -182,7 +183,12 @@ def _payment_terms(settings: Settings, price: RoutePrice) -> PaymentTerms:
                 amount_usdc=price.usdc,
             )
         )
-    return PaymentTerms(amount_usdc=price.usdc, credits_required=price.credits, accepts=tuple(accepts))
+    return PaymentTerms(
+        amount_usdc=price.usdc,
+        credits_required=price.credits,
+        accepts=tuple(accepts),
+        checkout_url=settings.checkout_url,
+    )
 
 
 def _parse_payment_proof(value: str, settings: Settings) -> tuple[Network, str] | None:
@@ -320,6 +326,7 @@ def _error_response(
             amount_usdc=terms.amount_usdc,
             credits_required=terms.credits_required,
             accepts=list(terms.accepts),
+            checkout_url=terms.checkout_url,
         )
     return JSONResponse(status_code=status_code, content=body.model_dump(mode="json"), headers=headers)
 
@@ -428,8 +435,18 @@ async def liveness(request: Request) -> LivenessResponse:
     return LivenessResponse(version=SERVICE_VERSION)
 
 
-@system_router.get("/", response_model=HealthResponse, tags=["System"], summary="Service status and prices")
-async def health() -> HealthResponse:
+@system_router.get(
+    "/",
+    response_model=HealthResponse,
+    tags=["System"],
+    summary="Service status and prices",
+    description="Browsers that send `Accept: text/html` get the sales page instead of this JSON.",
+)
+async def health(request: Request) -> HealthResponse | HTMLResponse:
+    if "text/html" in request.headers.get("accept", "").lower():
+        from src.landing import render_landing
+
+        return HTMLResponse(render_landing(request.app.state.settings, SERVICE_VERSION))
     return HealthResponse(
         service=SERVICE_NAME,
         version=SERVICE_VERSION,

@@ -28,3 +28,5 @@ jobs:
             CROSSMINT_WEBHOOK_SECRET=${{ secrets.CROSSMINT_WEBHOOK_SECRET }}
             RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}
             EMAIL_FROM=${{ secrets.EMAIL_FROM }}
+            CREDITS_CHECKOUT_URL=${{ vars.CREDITS_CHECKOUT_URL }}
+            CREDITS_PACK_PRICE_USD=${{ vars.CREDITS_PACK_PRICE_USD }}

@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.4.0"
+    "version": "1.5.0"
   },
   "paths": {
     "/health": {
@@ -33,6 +33,7 @@
           "System"
         ],
         "summary": "Service status and prices",
+        "description": "Browsers that send `Accept: text/html` get the sales page instead of this JSON.",
         "operationId": "health__get",
         "responses": {
           "200": {
@@ -1232,6 +1233,17 @@
             "const": "X-API-Key",
             "title": "Api Key Header",
             "default": "X-API-Key"
+          },
+          "checkout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Url"
           }
         },
         "type": "object",

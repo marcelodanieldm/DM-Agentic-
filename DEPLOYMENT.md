@@ -49,7 +49,7 @@ curl -s "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" -
 
 ## Health checks and agent discovery
 
-- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.3.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
+- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.5.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
 - `GET /.well-known/mcp.json` is the MCP server card. Submit this URL to MCP directories.
 - `POST /mcp` is the MCP endpoint (JSON-RPC 2.0, Streamable HTTP, protocol `2025-06-18`). It is hidden from OpenAPI and documented in `llms.txt`. Verify it after each deploy:
 
@@ -57,6 +57,13 @@ curl -s "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" -
 curl -s https://agentic.dmglobal.tech/health
 curl -s -X POST https://agentic.dmglobal.tech/mcp -H 'Content-Type: application/json' -H 'MCP-Protocol-Version: 2025-06-18' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
+
+## Sales page and checkout link
+
+Browsers that open `https://agentic.dmglobal.tech/` get the sales page (`specs/07-landing-and-checkout.spec.md`); agents and `curl` keep getting the JSON status. Set two repository **variables** (Settings > Secrets and variables > Actions > Variables), not secrets:
+
+- `CREDITS_CHECKOUT_URL`: the Lemon Squeezy (or Crossmint) checkout link of the 1000-credit product. It must start with `https://`. The page's buy buttons and the `checkout_url` field of every `402` use it. Without it, the buttons point to dmglobal.tech and `checkout_url` is `null`.
+- `CREDITS_PACK_PRICE_USD`: the price shown on the page, e.g. `29`. Empty or `0` hides it. Keep it equal to the real checkout price.
 
 ## Selling prepaid credits with Lemon Squeezy
 
