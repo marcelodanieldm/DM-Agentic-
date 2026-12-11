@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.9.0"
+    "version": "1.10.0"
   },
   "paths": {
     "/health": {
@@ -347,7 +347,7 @@
           "Services"
         ],
         "summary": "FX oracle for Argentina, Brazil and Mexico",
-        "description": "Returns the official rate, the crypto rate, the percentage spread and an arbitrage signal. Data is cached for 60 seconds. Costs 0.15 USDC via x402 (`X-Payment-Tx`) or 3 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Returns the official rate, the crypto rate, the percentage spread and an arbitrage signal. Data is cached for 60 seconds. Costs 0.05 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "oracle_latam_v1_oracle_latam_get",
         "parameters": [
           {
@@ -718,6 +718,363 @@
         }
       }
     },
+    "/v1/latam/tax-id": {
+      "post": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Validate a LatAm tax id (CUIT/CUIL, CPF, CNPJ, RFC, NIT)",
+        "description": "Checks the format and check digit of an Argentine CUIT/CUIL, a Brazilian CPF or CNPJ (including the alphanumeric CNPJ), a Mexican RFC or a Colombian NIT. It does not query the tax authority. Costs 0.02 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). An invalid id is a 200 answer and is charged; a malformed request is 422 and is not.",
+        "operationId": "latam_tax_id_v1_latam_tax_id_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxIdRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxIdResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment missing or invalid, or not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/latam/business-day": {
+      "get": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Business day check for Argentina, Brazil, Mexico and Colombia",
+        "description": "Says whether a date is a business day (national holidays and weekends) and returns the next business day. Regional holidays are not included. Costs 0.01 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "operationId": "latam_business_day_v1_latam_business_day_get",
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "AR",
+                "BR",
+                "MX",
+                "CO"
+              ],
+              "type": "string",
+              "description": "Country: 'AR', 'BR', 'MX' or 'CO'.",
+              "default": "AR",
+              "title": "Country"
+            },
+            "description": "Country: 'AR', 'BR', 'MX' or 'CO'."
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Date as YYYY-MM-DD (2000 to 2100). Default: today in UTC.",
+              "title": "Date"
+            },
+            "description": "Date as YYYY-MM-DD (2000 to 2100). Default: today in UTC."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessDayResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment missing or invalid, or not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/latam/counterparty": {
+      "post": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "One-call counterparty check for LatAm: tax id, business day and FX",
+        "description": "Validates the counterparty's tax id, checks whether the operation date is a business day and adds the official and crypto dollar rates for Argentina, Brazil and Mexico, with a SHA-256 checksum of the result. Costs 0.08 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "operationId": "latam_counterparty_v1_latam_counterparty_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterpartyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterpartyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment missing or invalid, or not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/travel-bridge": {
       "post": {
         "tags": [
@@ -1063,6 +1420,153 @@
         ],
         "title": "BillingInfo"
       },
+      "BusinessDayResponse": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AR",
+              "BR",
+              "MX",
+              "CO"
+            ],
+            "title": "Country"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "business_day": {
+            "type": "boolean",
+            "title": "Business Day"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "weekend",
+                  "holiday"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "holiday_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holiday Name"
+          },
+          "next_business_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Next Business Day"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "date",
+          "business_day",
+          "reason",
+          "holiday_name",
+          "next_business_day",
+          "source",
+          "billing",
+          "request_id"
+        ],
+        "title": "BusinessDayResponse"
+      },
+      "BusinessDayResult": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AR",
+              "BR",
+              "MX",
+              "CO"
+            ],
+            "title": "Country"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "business_day": {
+            "type": "boolean",
+            "title": "Business Day"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "weekend",
+                  "holiday"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "holiday_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holiday Name"
+          },
+          "next_business_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Next Business Day"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "date",
+          "business_day",
+          "reason",
+          "holiday_name",
+          "next_business_day",
+          "source"
+        ],
+        "title": "BusinessDayResult"
+      },
       "ChinaAdaptRequest": {
         "properties": {
           "experience_title": {
@@ -1143,6 +1647,135 @@
           "alipay_wechat_ready"
         ],
         "title": "ChinaAdaptResponse"
+      },
+      "CounterpartyRequest": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AR",
+              "BR",
+              "MX",
+              "CO"
+            ],
+            "title": "Country",
+            "description": "Country: 'AR', 'BR', 'MX' or 'CO'."
+          },
+          "tax_id": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Tax Id",
+            "description": "The counterparty's tax id (see /v1/latam/tax-id)."
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date",
+            "description": "Operation date as YYYY-MM-DD. Default: today in UTC."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "country",
+          "tax_id"
+        ],
+        "title": "CounterpartyRequest",
+        "examples": [
+          {
+            "country": "BR",
+            "date": "2026-12-24",
+            "tax_id": "11.222.333/0001-81"
+          }
+        ]
+      },
+      "CounterpartyResponse": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AR",
+              "BR",
+              "MX",
+              "CO"
+            ],
+            "title": "Country"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INVALID_TAX_ID"
+            ],
+            "title": "Verdict"
+          },
+          "flags": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "non_business_day",
+                "fx_not_covered",
+                "fx_unavailable"
+              ]
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "tax_id": {
+            "$ref": "#/components/schemas/TaxIdResult"
+          },
+          "business_day": {
+            "$ref": "#/components/schemas/BusinessDayResult"
+          },
+          "fx": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OracleLatamResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_hash": {
+            "type": "string",
+            "title": "Data Hash"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "verdict",
+          "flags",
+          "tax_id",
+          "business_day",
+          "fx",
+          "data_hash",
+          "billing",
+          "request_id",
+          "checked_at"
+        ],
+        "title": "CounterpartyResponse"
       },
       "EndpointPrice": {
         "properties": {
@@ -1788,6 +2421,242 @@
           "severity"
         ],
         "title": "RiskFlag"
+      },
+      "TaxIdChecks": {
+        "properties": {
+          "format": {
+            "type": "boolean",
+            "title": "Format"
+          },
+          "check_digit": {
+            "type": "boolean",
+            "title": "Check Digit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "format",
+          "check_digit"
+        ],
+        "title": "TaxIdChecks"
+      },
+      "TaxIdRequest": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AR",
+              "BR",
+              "MX",
+              "CO"
+            ],
+            "title": "Country",
+            "description": "Country: 'AR', 'BR', 'MX' or 'CO'."
+          },
+          "tax_id": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Tax Id",
+            "description": "CUIT/CUIL (AR), CPF or CNPJ (BR), RFC (MX) or NIT with check digit (CO). Dots, dashes, slashes and spaces are ignored."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "country",
+          "tax_id"
+        ],
+        "title": "TaxIdRequest",
+        "examples": [
+          {
+            "country": "AR",
+            "tax_id": "33-69345023-9"
+          }
+        ]
+      },
+      "TaxIdResponse": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AR",
+              "BR",
+              "MX",
+              "CO"
+            ],
+            "title": "Country"
+          },
+          "tax_id": {
+            "type": "string",
+            "title": "Tax Id"
+          },
+          "id_type": {
+            "type": "string",
+            "enum": [
+              "CUIT_CUIL",
+              "CPF",
+              "CNPJ",
+              "RFC",
+              "NIT",
+              "UNKNOWN"
+            ],
+            "title": "Id Type"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "company"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity"
+          },
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "checks": {
+            "$ref": "#/components/schemas/TaxIdChecks"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "bad_length",
+                  "bad_characters",
+                  "bad_prefix",
+                  "bad_date",
+                  "repeated_digits",
+                  "check_digit_mismatch"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "scope_note": {
+            "type": "string",
+            "title": "Scope Note"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "tax_id",
+          "id_type",
+          "entity",
+          "valid",
+          "checks",
+          "reason",
+          "scope_note",
+          "billing",
+          "request_id"
+        ],
+        "title": "TaxIdResponse"
+      },
+      "TaxIdResult": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AR",
+              "BR",
+              "MX",
+              "CO"
+            ],
+            "title": "Country"
+          },
+          "tax_id": {
+            "type": "string",
+            "title": "Tax Id"
+          },
+          "id_type": {
+            "type": "string",
+            "enum": [
+              "CUIT_CUIL",
+              "CPF",
+              "CNPJ",
+              "RFC",
+              "NIT",
+              "UNKNOWN"
+            ],
+            "title": "Id Type"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "company"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity"
+          },
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "checks": {
+            "$ref": "#/components/schemas/TaxIdChecks"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "bad_length",
+                  "bad_characters",
+                  "bad_prefix",
+                  "bad_date",
+                  "repeated_digits",
+                  "check_digit_mismatch"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "scope_note": {
+            "type": "string",
+            "title": "Scope Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "tax_id",
+          "id_type",
+          "entity",
+          "valid",
+          "checks",
+          "reason",
+          "scope_note"
+        ],
+        "title": "TaxIdResult"
       },
       "TravelPackage": {
         "properties": {

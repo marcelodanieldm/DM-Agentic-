@@ -104,7 +104,7 @@ async def test_tools_list_matches_manifest_and_has_strict_schemas(client: httpx.
         assert tool["inputSchema"]["additionalProperties"] is False, tool["name"]
         assert tool["description"].endswith("Free.") or "Price: " in tool["description"], tool["name"]
     paid = next(tool for tool in listed if tool["name"] == ORACLE_TOOL)
-    assert paid["description"].endswith("Price: 0.15 USDC per call (x402) or 3 credits.")
+    assert paid["description"].endswith("Price: 0.05 USDC per call (x402) or 1 credit.")
     free = next(tool for tool in listed if tool["name"] == FREE_TOOL)
     assert free["description"].endswith("Free.")
 
@@ -123,7 +123,7 @@ async def test_paid_tool_with_api_key_charges_exact_credits_and_records_once(
     )
     assert result["isError"] is False
     assert tool_text(result)["country"] == "AR"
-    assert helpers.credits_of(db_path) == before - 3
+    assert helpers.credits_of(db_path) == before - 1
     assert len(helpers.charges(db_path)) == 1
 
 
@@ -141,7 +141,7 @@ async def test_paid_tool_without_payment_returns_402_wallets_and_no_external_cal
     assert set(accepts) == {"base", "solana"}
     assert accepts["base"]["pay_to"] == helpers.BASE_WALLET
     assert accepts["solana"]["pay_to"] == helpers.SOLANA_WALLET
-    assert Decimal(str(accepts["base"]["amount_usdc"])) == Decimal("0.15")
+    assert Decimal(str(accepts["base"]["amount_usdc"])) == Decimal("0.05")
     assert sources.calls == (0, 0)
 
 
@@ -373,7 +373,7 @@ async def test_api_key_and_payment_proof_never_reach_logs(
 # M-21
 async def test_well_known_card_matches_pricing(client: httpx.AsyncClient) -> None:
     card = (await client.get("/.well-known/mcp.json")).json()
-    assert card["version"] == "1.9.0"
+    assert card["version"] == "1.10.0"
     assert card["transport"] == "streamable-http"
     assert card["protocol_version"] == PROTOCOL
     assert card["endpoint"].endswith("/mcp")

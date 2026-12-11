@@ -5,8 +5,8 @@ Proveer datos normalizados en tiempo real sobre brechas cambiarias, liquidez en 
 
 ## 2. Interfaz HTTP & Monetización Dual
 - **Ruta:** `GET /v1/oracle-latam`
-- **Precio M2M (x402):** `0.15 USDC` (Redes: `base`, `solana`)
-- **Costo Créditos API Key:** `3 créditos`
+- **Precio M2M (x402):** `0.05 USDC` (desde 1.10.0; antes 0.15) (Redes: `base`, `solana`)
+- **Costo Créditos API Key:** `1 crédito` (desde 1.10.0; antes 3)
 - **Herramienta MCP:** `get_latam_fx_oracle`
 
 ## 3. Contrato de Datos (Pydantic v2)

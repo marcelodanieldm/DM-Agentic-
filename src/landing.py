@@ -47,6 +47,23 @@ SERVICE_COPY: dict[str, tuple[str, str, str]] = {
         "domain, live endpoint and on-chain feedback, rolled into a 0-100 score.",
         "var(--blue)",
     ),
+    "/v1/latam/tax-id": (
+        "LatAm tax id check",
+        "CUIT/CUIL, CPF, CNPJ (alphanumeric too), RFC and NIT: format and check digit before your agent "
+        "invoices or pays.",
+        "var(--green)",
+    ),
+    "/v1/latam/business-day": (
+        "LatAm business days",
+        "Is it a business day in Argentina, Brazil, Mexico or Colombia? National holidays, weekends and the "
+        "next business day.",
+        "var(--yellow)",
+    ),
+    "/v1/latam/counterparty": (
+        "LatAm counterparty check",
+        "Tax id, business day and dollar rates in one call, with a checksum you can keep for your records.",
+        "var(--coral)",
+    ),
     "/v1/travel-bridge": (
         "Travel catalog",
         "A sample catalog of travel packages with titles in Mandarin, English or Spanish and the payment "
