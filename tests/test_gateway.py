@@ -713,7 +713,7 @@ async def test_g34_health_answers_ok_without_headers(app: FastAPI) -> None:
         response = await http.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "1.13.0"}
+    assert response.json() == {"status": "ok", "version": "1.14.0"}
 
 
 async def test_g34b_health_returns_503_when_sqlite_does_not_answer(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -908,7 +908,11 @@ def test_g28_every_versioned_route_is_priced_and_requires_payment(app: FastAPI) 
             for dependency in dependant.dependencies
         )
 
-    versioned = [context for context in iter_route_contexts(app.routes) if context.path.startswith("/v1/")]
+    subscriptions = {"/v1/watches", "/v1/watches/{watch_id}"}  # solo créditos, spec 19
+    versioned = [
+        context for context in iter_route_contexts(app.routes)
+        if context.path.startswith("/v1/") and context.path not in subscriptions
+    ]
 
     assert versioned
     assert {context.path for context in versioned} == set(PRICING)

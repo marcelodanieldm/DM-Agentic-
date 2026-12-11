@@ -20,6 +20,8 @@ BASE_URL is the origin that serves this file.
 - POST /v1/agent-trust — Agent trust score. Price: 0.05 USDC per call (base or solana) or 1 credit. MCP tool: `check_agent_trust`. Checks an ERC-8004 agent on Ethereum or Base and returns a 0-100 score, a verdict and the failed checks.
 - POST /v1/latam/tax-id — Tax id check for LatAm, China and India. Price: 0.02 USDC per call (base or solana) or 1 credit. MCP tool: `validate_latam_tax_id`. Format and check digit of CUIT/CUIL, CPF, CNPJ, RFC, NIT, USCC (China), GSTIN and PAN (India).
 - GET /v1/latam/business-day — Business days for LatAm, China and India. Price: 0.01 USDC per call (base or solana) or 1 credit. MCP tool: `check_latam_business_day`. National holidays and weekends in AR, BR, MX, CO, CN and IN (with China's make-up workdays), and the next business day.
+- POST /v1/kya — Know Your Agent. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `know_your_agent`. ALLOW, REVIEW or BLOCK an AI agent before it pays, with reasons.
+- POST /v1/watches — Watch a token or an ERC-8004 agent and get a signed webhook when it changes. Price: 100 credits per watch every 30 days (X-API-Key only). Also GET /v1/watches and DELETE /v1/watches/{id}.
 - POST /v1/agent-ready — Agent-ready website check. Price: 0.10 USDC per call (base or solana) or 2 credits. MCP tool: `check_agent_ready_site`. Scores how ready a store, travel or docs site is for AI agents (0-100) with a fix for each gap.
 - POST /v1/latam/counterparty — Counterparty check for LatAm, China and India. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `check_latam_counterparty`. Tax id, business day and dollar rates (ECB reference rate for CN and IN) in one call, with a SHA-256 checksum.
 - POST /v1/travel-bridge — Travel catalog. Price: Free, no payment headers. MCP tool: `search_china_ready_travel`. Returns a fixed catalog of packages with titles in Mandarin, English or Spanish.
@@ -202,6 +204,37 @@ curl -X POST "$BASE_URL/v1/latam/counterparty" \
 
 Errors: 401, 402 and 429 as above; 422 invalid input.
 
+### POST /v1/kya
+
+Input (JSON, no extra fields): "chain" ("ethereum" or "base"), "agent_id" (ERC-8004 agentId), optional "amount_usd", optional "policy" with "min_score_allow" (default 75), "max_unreviewed_usd" (default 50), "require_domain" (default false) and "require_wallet" (default false).
+
+200 output: `chain`, `agent_id`, `decision` (`ALLOW`, `REVIEW` or `BLOCK`), `reasons`, `registered`, `name`, `owner`, `agent_wallet`, `trust` (`score`, `verdict`, `flags`, `domain_verified`, `feedback_count`; null if not registered), `policy`, `billing`, `request_id`, `checked_at`.
+
+Rules: BLOCK if the agent is not registered, is inactive, has negative on-chain feedback or scores below 45. Otherwise REVIEW if the score is below `min_score_allow`, if `amount_usd` is above `max_unreviewed_usd` and the score is below 90, or if a required domain or wallet is missing. Otherwise ALLOW.
+
+```
+curl -X POST "$BASE_URL/v1/kya" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{"chain": "base", "agent_id": 1234, "amount_usd": 80}'
+```
+
+Errors: 401, 402 and 429 as above; 422 invalid input; 503 the RPC node did not respond (not charged).
+
+### POST /v1/watches
+
+Subscription with `X-API-Key` only (x402 is not accepted). Re-checks a token (pre-trade scan) or an ERC-8004 agent (trust score) every 6 hours and POSTs JSON to your `webhook_url` when the verdict or flags change, or the score moves 10 points or more.
+
+Input: "kind" ("token" or "agent"), "target" (`network` + `token_address` for a token; `chain` + `agent_id` for an agent), "webhook_url" (public https), optional "label" and "auto_renew" (default true).
+
+Each watch costs 100 credits per 30 days, charged when created and at each renewal while the key has credits; otherwise it expires. Up to 10 active watches per key. The 201 answer includes `secret`, shown once: each alert carries `X-DMA-Signature: sha256=<HMAC-SHA256 of the body with that secret>`.
+
+Alert body: `watch_id`, `kind`, `target`, `label`, `changed` (`verdict`, `flags`, `score`), `previous`, `current`, `checked_at`.
+
+`GET /v1/watches` lists your watches; `DELETE /v1/watches/{id}` cancels one (the current period is not refunded).
+
+Errors: 401 missing or unknown key; 402 not enough credits; 409 too many active watches; 422 invalid input; 503 the source did not respond when creating (not charged).
+
 ### POST /v1/agent-ready
 
 Input (JSON, no extra fields):
@@ -250,7 +283,7 @@ Errors: 422 invalid input; 429 rate limit.
 - GET /mcp/tools — tool manifest with `inputSchema`, HTTP method, price and networks. With POST the arguments go in the JSON body; with GET, as query parameters.
 - GET /openapi.json — full OpenAPI contract.
 - GET / — service status and price table as JSON. Browsers (`Accept: text/html`) get the sales page.
-- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.13.0"}`.
+- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.14.0"}`.
 - GET /.well-known/agent-registration.json — ERC-8004 agent registration file (identity on Ethereum mainnet, Identity Registry 0x8004A169FB4a3325136EB29fA0ceB6D2e539a432).
 - GET /.well-known/mcp.json — MCP server card: endpoint, payment networks and priced tools.
 - POST /mcp — MCP server (JSON-RPC 2.0, Streamable HTTP, protocol 2025-06-18). Methods: `initialize`, `ping`, `tools/list` and `tools/call`. Each `tools/call` is charged with the same headers as the REST route (`X-API-Key` or `X-Payment-Tx`); without credentials it answers `isError` with `http_status: 402`. The body can be up to 262144 bytes; JSON-RPC batches are not accepted.

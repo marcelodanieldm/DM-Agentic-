@@ -6,6 +6,8 @@ Implementa specs/00-core-gateway.spec.md. Los módulos de `src/modules` solo dec
 
 from __future__ import annotations
 
+import asyncio
+
 import hmac
 import logging
 import math
@@ -48,7 +50,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.13.0"
+SERVICE_VERSION = "1.14.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
@@ -82,6 +84,7 @@ PRICING: dict[str, RoutePrice] = {
     "/v1/latam/business-day": RoutePrice(usdc=Decimal("0.01"), credits=1),
     "/v1/latam/counterparty": RoutePrice(usdc=Decimal("0.08"), credits=2),
     "/v1/agent-ready": RoutePrice(usdc=Decimal("0.10"), credits=2),
+    "/v1/kya": RoutePrice(usdc=Decimal("0.08"), credits=2),
     "/v1/travel-bridge": RoutePrice(usdc=Decimal("0"), credits=0),
 }
 
@@ -102,6 +105,7 @@ _MESSAGES: dict[str, str] = {
     "webhook_not_configured": "The payment webhook is not configured.",
     "invalid_signature": "The webhook signature is missing or invalid.",
     "invalid_payload": "The webhook body does not have the expected format.",
+    "too_many_watches": "This API key already has the maximum number of active watches.",
 }
 
 _BASE_TX_HASH = re.compile(r"0x[0-9a-fA-F]{64}")
@@ -527,8 +531,8 @@ def _configure_logging() -> None:
 
 
 def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClient | None = None) -> FastAPI:
-    from src import identity, mcp_server, qa_page, service_pages, webhooks
-    from src.modules import agent_ready, agent_trust, audit_llm, latam_verification, oracle_latam, pre_trade, tourism, travel_bridge
+    from src import identity, mcp_server, qa_page, service_pages, watches, webhooks
+    from src.modules import agent_ready, agent_trust, audit_llm, kya, latam_verification, oracle_latam, pre_trade, tourism, travel_bridge
     from src.services.safe_fetch import system_resolver
     from src.services.oracle_latam_service import QuoteCache
 
@@ -541,8 +545,11 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
         http_client = httpx.AsyncClient(timeout=httpx.Timeout(settings.external_timeout_seconds))
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        task = asyncio.create_task(watches.scheduler(application)) if settings.watch_scheduler_enabled else None
         yield
+        if task is not None:
+            task.cancel()
         await http_client.aclose()
 
     app = FastAPI(
@@ -561,6 +568,7 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     app.state.oracle_cache = QuoteCache()
     app.state.reference_fx_cache = QuoteCache(ttl_seconds=3600.0)
     app.state.dns_resolver = system_resolver
+    app.state.watch_store = watches.WatchStore(settings.database_path)
     app.state.llms_txt = (PROJECT_ROOT / "llms.txt").read_text(encoding="utf-8")
 
     app.middleware("http")(_gateway_middleware)
@@ -575,7 +583,8 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     app.include_router(webhooks.router)
     app.include_router(qa_page.router)
     app.include_router(service_pages.router)
-    for module in (pre_trade, audit_llm, oracle_latam, tourism, agent_trust, latam_verification, agent_ready,
+    app.include_router(watches.router)
+    for module in (pre_trade, audit_llm, oracle_latam, tourism, agent_trust, kya, latam_verification, agent_ready,
                    travel_bridge):
         app.include_router(module.router)
     return app

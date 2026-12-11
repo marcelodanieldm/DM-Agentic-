@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.13.0"
+    "version": "1.14.0"
   },
   "paths": {
     "/health": {
@@ -84,6 +84,297 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/McpToolsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watches": {
+      "post": {
+        "tags": [
+          "Watches"
+        ],
+        "summary": "Watch a token or an agent and get a webhook when it changes",
+        "description": "Subscription: re-checks a token (pre-trade scan) or an ERC-8004 agent (trust score) every 6 hours and POSTs to your webhook when the verdict or flags change, or the trust score moves 10 points or more. Costs 100 credits per watch every 30 days (`X-API-Key` only), renewed automatically while you have credits. Up to 10 active watches per key.",
+        "operationId": "create_watch_v1_watches_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchCreated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Watch not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Too many active watches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Watches"
+        ],
+        "summary": "List your watches",
+        "operationId": "list_watches_v1_watches_get",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Watch not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Too many active watches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/watches/{watch_id}": {
+      "delete": {
+        "tags": [
+          "Watches"
+        ],
+        "summary": "Cancel a watch (the current period is not refunded)",
+        "operationId": "cancel_watch_v1_watches__watch_id__delete",
+        "parameters": [
+          {
+            "name": "watch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Watch Id"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Watch not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Too many active watches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -711,6 +1002,126 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/kya": {
+      "post": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Know Your Agent: should you let this AI agent buy?",
+        "description": "Before an AI agent pays or checks out, answers ALLOW, REVIEW or BLOCK from its ERC-8004 identity, trust score and on-chain reputation, the amount and your own policy, with the reasons. An agent that is not registered is a normal 200 answer with BLOCK. Costs 0.08 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "operationId": "kya_v1_kya_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KyaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KyaResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment missing or invalid, or not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The RPC node did not respond. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -2132,6 +2543,255 @@
         ],
         "title": "HealthResponse"
       },
+      "KyaPolicy": {
+        "properties": {
+          "min_score_allow": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Min Score Allow",
+            "description": "Trust score needed to ALLOW without review. Default 75.",
+            "default": 75
+          },
+          "max_unreviewed_usd": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Max Unreviewed Usd",
+            "description": "Above this amount the agent needs a score of 90 or more to be allowed without review. Default 50 USD.",
+            "default": 50
+          },
+          "require_domain": {
+            "type": "boolean",
+            "title": "Require Domain",
+            "description": "REVIEW agents whose domain is not verified.",
+            "default": false
+          },
+          "require_wallet": {
+            "type": "boolean",
+            "title": "Require Wallet",
+            "description": "REVIEW agents with no on-chain payment wallet.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "KyaPolicy"
+      },
+      "KyaRequest": {
+        "properties": {
+          "chain": {
+            "type": "string",
+            "enum": [
+              "ethereum",
+              "base"
+            ],
+            "title": "Chain",
+            "description": "Network of the ERC-8004 Identity Registry: 'ethereum' or 'base'."
+          },
+          "agent_id": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Agent Id",
+            "description": "ERC-8004 agentId of the agent that wants to buy."
+          },
+          "amount_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Usd",
+            "description": "Amount of the purchase, in USD. Optional."
+          },
+          "policy": {
+            "$ref": "#/components/schemas/KyaPolicy",
+            "description": "Your rules. All fields optional."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chain",
+          "agent_id"
+        ],
+        "title": "KyaRequest",
+        "examples": [
+          {
+            "agent_id": 1234,
+            "amount_usd": 80,
+            "chain": "base"
+          }
+        ]
+      },
+      "KyaResponse": {
+        "properties": {
+          "chain": {
+            "type": "string",
+            "enum": [
+              "ethereum",
+              "base"
+            ],
+            "title": "Chain"
+          },
+          "agent_id": {
+            "type": "integer",
+            "title": "Agent Id"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "ALLOW",
+              "REVIEW",
+              "BLOCK"
+            ],
+            "title": "Decision"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "not_registered",
+                "inactive",
+                "negative_feedback",
+                "low_trust",
+                "trust_below_policy",
+                "amount_above_review_limit",
+                "domain_unverified",
+                "no_wallet"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "registered": {
+            "type": "boolean",
+            "title": "Registered"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "agent_wallet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Wallet"
+          },
+          "trust": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KyaTrust"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policy": {
+            "$ref": "#/components/schemas/KyaPolicy"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chain",
+          "agent_id",
+          "decision",
+          "reasons",
+          "registered",
+          "name",
+          "owner",
+          "agent_wallet",
+          "trust",
+          "policy",
+          "billing",
+          "request_id",
+          "checked_at"
+        ],
+        "title": "KyaResponse"
+      },
+      "KyaTrust": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "TRUSTED",
+              "CAUTION",
+              "UNTRUSTED"
+            ],
+            "title": "Verdict"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "domain_verified": {
+            "type": "boolean",
+            "title": "Domain Verified"
+          },
+          "feedback_count": {
+            "type": "integer",
+            "title": "Feedback Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "verdict",
+          "flags",
+          "domain_verified",
+          "feedback_count"
+        ],
+        "title": "KyaTrust"
+      },
       "LivenessResponse": {
         "properties": {
           "status": {
@@ -3210,6 +3870,390 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WatchCreate": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "token",
+              "agent"
+            ],
+            "title": "Kind",
+            "description": "'token' watches the pre-trade scan; 'agent' the trust score."
+          },
+          "target": {
+            "$ref": "#/components/schemas/WatchTarget"
+          },
+          "webhook_url": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Webhook Url",
+            "description": "Public https URL that receives the alerts (POST, JSON)."
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "auto_renew": {
+            "type": "boolean",
+            "title": "Auto Renew",
+            "description": "Renew every 30 days while the key has credits.",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "target",
+          "webhook_url"
+        ],
+        "title": "WatchCreate",
+        "examples": [
+          {
+            "kind": "token",
+            "label": "BRETT",
+            "target": {
+              "network": "base",
+              "token_address": "0x532f27101965dd16442E59d40670FaF5eBB142E4"
+            },
+            "webhook_url": "https://example.com/hooks/dm-agentic"
+          }
+        ]
+      },
+      "WatchCreated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "token",
+              "agent"
+            ],
+            "title": "Kind"
+          },
+          "target": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Target"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "webhook_url": {
+            "type": "string",
+            "title": "Webhook Url"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "auto_renew": {
+            "type": "boolean",
+            "title": "Auto Renew"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "next_check_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Check At"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "alerts_sent": {
+            "type": "integer",
+            "title": "Alerts Sent"
+          },
+          "secret": {
+            "type": "string",
+            "title": "Secret",
+            "description": "Shown once. Alerts carry X-DMA-Signature: sha256=HMAC-SHA256(secret, body)."
+          },
+          "credits_charged": {
+            "type": "integer",
+            "title": "Credits Charged"
+          },
+          "credits_left": {
+            "type": "integer",
+            "title": "Credits Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "target",
+          "label",
+          "webhook_url",
+          "status",
+          "auto_renew",
+          "current",
+          "created_at",
+          "expires_at",
+          "next_check_at",
+          "last_checked_at",
+          "alerts_sent",
+          "secret",
+          "credits_charged",
+          "credits_left"
+        ],
+        "title": "WatchCreated"
+      },
+      "WatchList": {
+        "properties": {
+          "watches": {
+            "items": {
+              "$ref": "#/components/schemas/WatchView"
+            },
+            "type": "array",
+            "title": "Watches"
+          },
+          "period_credits": {
+            "type": "integer",
+            "title": "Period Credits",
+            "default": 100
+          },
+          "max_active": {
+            "type": "integer",
+            "title": "Max Active",
+            "default": 10
+          }
+        },
+        "type": "object",
+        "required": [
+          "watches"
+        ],
+        "title": "WatchList"
+      },
+      "WatchTarget": {
+        "properties": {
+          "network": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "base",
+                  "solana"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network",
+            "description": "For kind 'token': 'base' or 'solana'."
+          },
+          "token_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Address",
+            "description": "For kind 'token'."
+          },
+          "chain": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ethereum",
+                  "base"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chain",
+            "description": "For kind 'agent': 'ethereum' or 'base'."
+          },
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9.223372036854776e+18,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id",
+            "description": "For kind 'agent': ERC-8004 agentId."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WatchTarget"
+      },
+      "WatchView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "token",
+              "agent"
+            ],
+            "title": "Kind"
+          },
+          "target": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Target"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "webhook_url": {
+            "type": "string",
+            "title": "Webhook Url"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "expired",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "auto_renew": {
+            "type": "boolean",
+            "title": "Auto Renew"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "next_check_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Check At"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "alerts_sent": {
+            "type": "integer",
+            "title": "Alerts Sent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "target",
+          "label",
+          "webhook_url",
+          "status",
+          "auto_renew",
+          "current",
+          "created_at",
+          "expires_at",
+          "next_check_at",
+          "last_checked_at",
+          "alerts_sent"
+        ],
+        "title": "WatchView"
       }
     }
   }
