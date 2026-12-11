@@ -22,6 +22,8 @@ BASE_URL is the origin that serves this file.
 - GET /v1/latam/business-day — Business days for LatAm, China and India. Price: 0.01 USDC per call (base or solana) or 1 credit. MCP tool: `check_latam_business_day`. National holidays and weekends in AR, BR, MX, CO, CN and IN (with China's make-up workdays), and the next business day.
 - POST /v1/kya — Know Your Agent. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `know_your_agent`. ALLOW, REVIEW or BLOCK an AI agent before it pays, with reasons.
 - POST /v1/watches — Watch a token or an ERC-8004 agent and get a signed webhook when it changes. Price: 100 credits per watch every 30 days (X-API-Key only). Also GET /v1/watches and DELETE /v1/watches/{id}.
+- POST /v1/travel/booking-guard — Travel booking guard. Price: 0.03 USDC per call (base or solana) or 1 credit. MCP tool: `check_travel_booking`. APPROVE, ASK_HUMAN or BLOCK before your agent pays a booking, with reasons and an approval message.
+- POST /v1/localize — Translation for agents. Price: 0.03 USDC per call (base or solana) or 1 credit. MCP tool: `localize_for_agents`. Up to 20 texts into en, es, pt or zh, with numbers, prices, links and glossary terms checked.
 - POST /v1/agent-ready — Agent-ready website check. Price: 0.10 USDC per call (base or solana) or 2 credits. MCP tool: `check_agent_ready_site`. Scores how ready a store, travel or docs site is for AI agents (0-100) with a fix for each gap.
 - POST /v1/latam/counterparty — Counterparty check for LatAm, China and India. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `check_latam_counterparty`. Tax id, business day and dollar rates (ECB reference rate for CN and IN) in one call, with a SHA-256 checksum.
 - POST /v1/travel-bridge — Travel catalog. Price: Free, no payment headers. MCP tool: `search_china_ready_travel`. Returns a fixed catalog of packages with titles in Mandarin, English or Spanish.
@@ -234,6 +236,38 @@ Alert body: `watch_id`, `kind`, `target`, `label`, `changed` (`verdict`, `flags`
 `GET /v1/watches` lists your watches; `DELETE /v1/watches/{id}` cancels one (the current period is not refunded).
 
 Errors: 401 missing or unknown key; 402 not enough credits; 409 too many active watches; 422 invalid input; 503 the source did not respond when creating (not charged).
+
+### POST /v1/travel/booking-guard
+
+Input (JSON, no extra fields): "kind" (hotel, flight, tour, transfer, package or other), "merchant" (seller domain), "amount_usd", "check_in", optional "check_out", "refundable", "free_cancellation_until", "travelers", "summary_language" (en, es or pt) and "policy" with "approve_up_to_usd" (default 300), "block_above_usd" (default 2000), "remaining_budget_usd", "max_per_night_usd", "max_nights" (default 30), "allow_non_refundable" (default false), "allowed_merchants" and "blocked_merchants".
+
+200 output: `decision` (`APPROVE`, `ASK_HUMAN` or `BLOCK`), `reasons`, `kind`, `merchant`, `amount_usd`, `nights`, `per_night_usd`, `approval_message`, `decision_id` (SHA-256), `policy`, `billing`, `request_id`, `checked_at`.
+
+Rules: BLOCK for a blocked seller, an amount above `block_above_usd` or the remaining budget, a past date, bad dates or too many nights. Otherwise ASK_HUMAN above `approve_up_to_usd`, for a seller outside `allowed_merchants`, for non-refundable or unclear refund terms (unless allowed), above `max_per_night_usd`, or when it starts within 48 hours. Otherwise APPROVE. No external calls.
+
+```
+curl -X POST "$BASE_URL/v1/travel/booking-guard" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{"kind": "hotel", "merchant": "example-hotel.com", "amount_usd": 420, "check_in": "2027-03-10", "check_out": "2027-03-13", "refundable": true}'
+```
+
+Errors: 401, 402 and 429 as above; 422 invalid input.
+
+### POST /v1/localize
+
+Input (JSON, no extra fields): "items" (1 to 20, each with "id", "text" and optional "kind"; 3000 characters in total), "target" (en, es, pt or zh), optional "locale" (es-419, es-AR, es-MX, es-CO, es-ES, pt-BR, pt-PT, en-US, en-GB, zh-CN, zh-TW), "source", "glossary" (terms kept as written) and "tone" (neutral, formal or friendly).
+
+200 output: `target`, `locale`, `items` (`id`, `text`, `integrity_ok`, `issues`), `all_ok`, `billing`, `request_id`, `translated_at`. Issues: `number_changed`, `currency_changed`, `url_changed`, `email_changed`, `glossary_term_missing`, `empty`. A translation with issues is still a 200 and is charged.
+
+```
+curl -X POST "$BASE_URL/v1/localize" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{"target": "pt", "items": [{"id": "sku-1", "text": "Iguazu Falls day tour - 89 USD"}], "glossary": ["Iguazu"]}'
+```
+
+Errors: 401, 402 and 429 as above; 422 invalid input; 503 the translation model did not respond (not charged).
 
 ### POST /v1/agent-ready
 

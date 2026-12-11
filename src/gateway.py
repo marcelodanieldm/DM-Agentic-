@@ -50,7 +50,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.14.0"
+SERVICE_VERSION = "1.15.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
@@ -85,6 +85,8 @@ PRICING: dict[str, RoutePrice] = {
     "/v1/latam/counterparty": RoutePrice(usdc=Decimal("0.08"), credits=2),
     "/v1/agent-ready": RoutePrice(usdc=Decimal("0.10"), credits=2),
     "/v1/kya": RoutePrice(usdc=Decimal("0.08"), credits=2),
+    "/v1/travel/booking-guard": RoutePrice(usdc=Decimal("0.03"), credits=1),
+    "/v1/localize": RoutePrice(usdc=Decimal("0.03"), credits=1),
     "/v1/travel-bridge": RoutePrice(usdc=Decimal("0"), credits=0),
 }
 
@@ -532,7 +534,10 @@ def _configure_logging() -> None:
 
 def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClient | None = None) -> FastAPI:
     from src import identity, mcp_server, qa_page, service_pages, watches, webhooks
-    from src.modules import agent_ready, agent_trust, audit_llm, kya, latam_verification, oracle_latam, pre_trade, tourism, travel_bridge
+    from src.modules import (
+        agent_ready, agent_trust, audit_llm, booking_guard, kya, latam_verification, localize, oracle_latam, pre_trade,
+        tourism, travel_bridge,
+    )
     from src.services.safe_fetch import system_resolver
     from src.services.oracle_latam_service import QuoteCache
 
@@ -585,6 +590,6 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     app.include_router(service_pages.router)
     app.include_router(watches.router)
     for module in (pre_trade, audit_llm, oracle_latam, tourism, agent_trust, kya, latam_verification, agent_ready,
-                   travel_bridge):
+                   booking_guard, localize, travel_bridge):
         app.include_router(module.router)
     return app

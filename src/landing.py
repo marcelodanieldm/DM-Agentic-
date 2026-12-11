@@ -69,6 +69,16 @@ SERVICE_COPY: dict[str, tuple[str, str, str]] = {
         "Allow, review or block an AI agent before it pays, from its on-chain identity, trust score and your rules.",
         "var(--coral)",
     ),
+    "/v1/travel/booking-guard": (
+        "Travel booking guard",
+        "Before your travel agent pays: approve, ask a person or block, from your limits, dates and refund terms.",
+        "var(--coral)",
+    ),
+    "/v1/localize": (
+        "Translation for agents",
+        "Product and travel texts in English, Spanish, Portuguese or Chinese, with prices and links checked.",
+        "var(--coral)",
+    ),
     "/v1/agent-ready": (
         "Agent-ready website check",
         "Can AI agents read, price and buy from this site? robots.txt, llms.txt, schema.org prices, MCP and a "
