@@ -32,3 +32,4 @@ jobs:
             CREDITS_PACK_PRICE_USD=${{ vars.CREDITS_PACK_PRICE_USD }}
             POLAR_ORGANIZATION_ID=${{ vars.POLAR_ORGANIZATION_ID }}
             POLAR_BENEFIT_ID=${{ vars.POLAR_BENEFIT_ID }}
+            ERC8004_AGENT_ID=${{ vars.ERC8004_AGENT_ID }}
