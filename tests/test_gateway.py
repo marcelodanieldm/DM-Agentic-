@@ -713,7 +713,7 @@ async def test_g34_health_answers_ok_without_headers(app: FastAPI) -> None:
         response = await http.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "1.10.0"}
+    assert response.json() == {"status": "ok", "version": "1.11.0"}
 
 
 async def test_g34b_health_returns_503_when_sqlite_does_not_answer(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -3,7 +3,7 @@
   "name": "io.github.marcelodanieldm/dm-agentic-hub",
   "title": "DM Agentic Hub",
   "description": "Pay-per-call token risk scans, LLM answer audits, LatAm FX rates and travel data for AI agents.",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "websiteUrl": "https://agentic.dmglobal.tech",
   "repository": {
     "url": "https://github.com/marcelodanieldm/DM-Agentic-",

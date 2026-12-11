@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.10.0"
+    "version": "1.11.0"
   },
   "paths": {
     "/health": {
@@ -723,8 +723,8 @@
         "tags": [
           "Services"
         ],
-        "summary": "Validate a LatAm tax id (CUIT/CUIL, CPF, CNPJ, RFC, NIT)",
-        "description": "Checks the format and check digit of an Argentine CUIT/CUIL, a Brazilian CPF or CNPJ (including the alphanumeric CNPJ), a Mexican RFC or a Colombian NIT. It does not query the tax authority. Costs 0.02 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). An invalid id is a 200 answer and is charged; a malformed request is 422 and is not.",
+        "summary": "Validate a tax id from LatAm, China or India (CUIT/CUIL, CPF, CNPJ, RFC, NIT, USCC, GSTIN, PAN)",
+        "description": "Checks the format and check digit of an Argentine CUIT/CUIL, a Brazilian CPF or CNPJ (including the alphanumeric CNPJ), a Mexican RFC, a Colombian NIT, a Chinese Unified Social Credit Code, or an Indian GSTIN (check digit) or PAN (format only). It does not query the tax authority. Costs 0.02 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). An invalid id is a 200 answer and is charged; a malformed request is 422 and is not.",
         "operationId": "latam_tax_id_v1_latam_tax_id_post",
         "parameters": [
           {
@@ -833,8 +833,8 @@
         "tags": [
           "Services"
         ],
-        "summary": "Business day check for Argentina, Brazil, Mexico and Colombia",
-        "description": "Says whether a date is a business day (national holidays and weekends) and returns the next business day. Regional holidays are not included. Costs 0.01 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "summary": "Business day check for Argentina, Brazil, Mexico, Colombia, China and India",
+        "description": "Says whether a date is a business day (national holidays and weekends) and returns the next business day. For China, weekend make-up working days count as business days. Regional holidays are not included. Costs 0.01 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "latam_business_day_v1_latam_business_day_get",
         "parameters": [
           {
@@ -846,14 +846,16 @@
                 "AR",
                 "BR",
                 "MX",
-                "CO"
+                "CO",
+                "CN",
+                "IN"
               ],
               "type": "string",
-              "description": "Country: 'AR', 'BR', 'MX' or 'CO'.",
+              "description": "Country: 'AR', 'BR', 'MX', 'CO', 'CN' (China) or 'IN' (India).",
               "default": "AR",
               "title": "Country"
             },
-            "description": "Country: 'AR', 'BR', 'MX' or 'CO'."
+            "description": "Country: 'AR', 'BR', 'MX', 'CO', 'CN' (China) or 'IN' (India)."
           },
           {
             "name": "date",
@@ -970,7 +972,7 @@
         "tags": [
           "Services"
         ],
-        "summary": "One-call counterparty check for LatAm: tax id, business day and FX",
+        "summary": "One-call counterparty check for LatAm, China and India: tax id, business day and FX",
         "description": "Validates the counterparty's tax id, checks whether the operation date is a business day and adds the official and crypto dollar rates for Argentina, Brazil and Mexico, with a SHA-256 checksum of the result. Costs 0.08 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "latam_counterparty_v1_latam_counterparty_post",
         "parameters": [
@@ -1428,7 +1430,9 @@
               "AR",
               "BR",
               "MX",
-              "CO"
+              "CO",
+              "CN",
+              "IN"
             ],
             "title": "Country"
           },
@@ -1506,7 +1510,9 @@
               "AR",
               "BR",
               "MX",
-              "CO"
+              "CO",
+              "CN",
+              "IN"
             ],
             "title": "Country"
           },
@@ -1656,10 +1662,12 @@
               "AR",
               "BR",
               "MX",
-              "CO"
+              "CO",
+              "CN",
+              "IN"
             ],
             "title": "Country",
-            "description": "Country: 'AR', 'BR', 'MX' or 'CO'."
+            "description": "Country: 'AR', 'BR', 'MX', 'CO', 'CN' (China) or 'IN' (India)."
           },
           "tax_id": {
             "type": "string",
@@ -1705,7 +1713,9 @@
               "AR",
               "BR",
               "MX",
-              "CO"
+              "CO",
+              "CN",
+              "IN"
             ],
             "title": "Country"
           },
@@ -2429,8 +2439,16 @@
             "title": "Format"
           },
           "check_digit": {
-            "type": "boolean",
-            "title": "Check Digit"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Digit",
+            "description": "null when the id type has no check digit (Indian PAN)."
           }
         },
         "type": "object",
@@ -2448,17 +2466,19 @@
               "AR",
               "BR",
               "MX",
-              "CO"
+              "CO",
+              "CN",
+              "IN"
             ],
             "title": "Country",
-            "description": "Country: 'AR', 'BR', 'MX' or 'CO'."
+            "description": "Country: 'AR', 'BR', 'MX', 'CO', 'CN' (China) or 'IN' (India)."
           },
           "tax_id": {
             "type": "string",
             "maxLength": 32,
             "minLength": 1,
             "title": "Tax Id",
-            "description": "CUIT/CUIL (AR), CPF or CNPJ (BR), RFC (MX) or NIT with check digit (CO). Dots, dashes, slashes and spaces are ignored."
+            "description": "CUIT/CUIL (AR), CPF or CNPJ (BR), RFC (MX), NIT with check digit (CO), Unified Social Credit Code (CN), or GSTIN or PAN (IN). Dots, dashes, slashes and spaces are ignored."
           }
         },
         "additionalProperties": false,
@@ -2483,7 +2503,9 @@
               "AR",
               "BR",
               "MX",
-              "CO"
+              "CO",
+              "CN",
+              "IN"
             ],
             "title": "Country"
           },
@@ -2499,6 +2521,9 @@
               "CNPJ",
               "RFC",
               "NIT",
+              "USCC",
+              "GSTIN",
+              "PAN",
               "UNKNOWN"
             ],
             "title": "Id Type"
@@ -2579,7 +2604,9 @@
               "AR",
               "BR",
               "MX",
-              "CO"
+              "CO",
+              "CN",
+              "IN"
             ],
             "title": "Country"
           },
@@ -2595,6 +2622,9 @@
               "CNPJ",
               "RFC",
               "NIT",
+              "USCC",
+              "GSTIN",
+              "PAN",
               "UNKNOWN"
             ],
             "title": "Id Type"

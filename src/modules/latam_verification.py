@@ -68,10 +68,11 @@ def _business_result(country: str, value: date | None) -> BusinessDayResult:
 @router.post(
     TAX_ID_ROUTE,
     response_model=TaxIdResponse,
-    summary="Validate a LatAm tax id (CUIT/CUIL, CPF, CNPJ, RFC, NIT)",
+    summary="Validate a tax id from LatAm, China or India (CUIT/CUIL, CPF, CNPJ, RFC, NIT, USCC, GSTIN, PAN)",
     description=(
         "Checks the format and check digit of an Argentine CUIT/CUIL, a Brazilian CPF or CNPJ (including the "
-        "alphanumeric CNPJ), a Mexican RFC or a Colombian NIT. It does not query the tax authority. "
+        "alphanumeric CNPJ), a Mexican RFC, a Colombian NIT, a Chinese Unified Social Credit Code, or an Indian GSTIN "
+        "(check digit) or PAN (format only). It does not query the tax authority. "
         "Costs 0.02 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). An invalid id is a 200 answer and is "
         "charged; a malformed request is 422 and is not."
     ),
@@ -88,10 +89,10 @@ async def latam_tax_id(
 @router.get(
     BUSINESS_DAY_ROUTE,
     response_model=BusinessDayResponse,
-    summary="Business day check for Argentina, Brazil, Mexico and Colombia",
+    summary="Business day check for Argentina, Brazil, Mexico, Colombia, China and India",
     description=(
         "Says whether a date is a business day (national holidays and weekends) and returns the next business day. "
-        "Regional holidays are not included. "
+        "For China, weekend make-up working days count as business days. Regional holidays are not included. "
         "Costs 0.01 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the "
         "response is 200."
     ),
@@ -113,7 +114,7 @@ def data_hash(payload: dict) -> str:
 @router.post(
     COUNTERPARTY_ROUTE,
     response_model=CounterpartyResponse,
-    summary="One-call counterparty check for LatAm: tax id, business day and FX",
+    summary="One-call counterparty check for LatAm, China and India: tax id, business day and FX",
     description=(
         "Validates the counterparty's tax id, checks whether the operation date is a business day and adds the "
         "official and crypto dollar rates for Argentina, Brazil and Mexico, with a SHA-256 checksum of the result. "
