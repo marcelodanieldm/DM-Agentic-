@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `core_gateway` |
-| Versión | 1.5.0 |
+| Versión | 1.6.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Archivos | `src/config.py`, `src/errors.py`, `src/ledger.py`, `src/gateway.py`, `src/mcp_server.py`, `src/schemas/gateway.py`, `src/schemas/mcp.py`, `src/services/x402_service.py` |
 | Pruebas | `tests/test_gateway.py`, `tests/test_mcp_server.py` |
@@ -27,6 +27,8 @@
 **Cambios en 1.4.0.** La capa pública pasa al inglés según `specs/06-public-language.spec.md`: mensajes de error (tabla en la spec 06, sección 3), descripciones MCP, OpenAPI y `llms.txt`. Rutas, códigos `error`, precios y formato de pago no cambian. `SERVICE_VERSION` = `1.4.0`.
 
 **Cambios en 1.5.0.** `GET /` devuelve la página de venta a los navegadores y `PaymentRequiredResponse` suma `checkout_url`, según `specs/07-landing-and-checkout.spec.md`. `SERVICE_VERSION` = `1.5.0`.
+
+**Cambios en 1.6.0.** Una `X-API-Key` desconocida en una ruta paga se valida contra Polar y, si es una license key del producto de créditos, se da de alta con 1000 créditos (`specs/08-polar-license-keys.spec.md`). `SERVICE_VERSION` = `1.6.0`.
 
 ## 2. Interfaz HTTP & Monetización Dual
 
@@ -185,7 +187,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 {
   "status": "online",
   "service": "DM Agentic Hub",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "timestamp": "2026-12-05T01:00:00Z",
   "endpoints": [{"path": "/v1/pre-trade", "price_usdc": "0.10", "credits": 2}],
   "mcp_manifest": "/mcp/tools",
@@ -196,7 +198,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 ### 3.7 `LivenessResponse` (`GET /health`)
 
 ```json
-{"status": "ok", "version": "1.5.0"}
+{"status": "ok", "version": "1.6.0"}
 ```
 
 Ejecuta una consulta trivial contra SQLite. Si la base no responde, la respuesta es `503 database_unavailable` con `ErrorResponse`. No consulta fuentes externas.
@@ -408,7 +410,7 @@ Documento de descubrimiento. Su formato es propio del Hub: no existe un estánda
 {
   "name": "dm-agentic-hub",
   "title": "DM Agentic Hub",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "…",
   "protocol_version": "2025-06-18",
   "transport": "streamable-http",

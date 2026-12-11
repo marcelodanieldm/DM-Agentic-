@@ -26,9 +26,9 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 
-from src.config import PROJECT_ROOT, Settings, get_settings
+from src.config import MAX_EXTERNAL_TIMEOUT_SECONDS, PROJECT_ROOT, Settings, get_settings
 from src.errors import ResourceNotFoundError, UpstreamUnavailableError
-from src.ledger import Ledger
+from src.ledger import ApiKeyAccount, Ledger
 from src.schemas.gateway import (
     EndpointPrice,
     ErrorResponse,
@@ -39,6 +39,7 @@ from src.schemas.gateway import (
     PaymentOption,
     PaymentRequiredResponse,
 )
+from src.services.polar_service import looks_like_license_key, validate_license_key
 from src.services.x402_service import (
     PaymentVerificationUnavailableError,
     verify_base_payment,
@@ -46,7 +47,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.5.0"
+SERVICE_VERSION = "1.6.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
@@ -224,6 +225,29 @@ async def _is_payment_confirmed(request: Request, network: Network, tx_ref: str,
     )
 
 
+async def _activate_polar_key(request: Request, settings: Settings, ledger: Ledger, api_key: str) -> ApiKeyAccount | None:
+    """Alta perezosa de una license key de Polar (specs/08-polar-license-keys.spec.md)."""
+    if not (settings.polar_organization_id and settings.polar_benefit_id):
+        return None
+    if not looks_like_license_key(api_key) or ledger.api_key_exists(api_key):
+        return None
+    from src.webhooks import CREDITS_PER_LICENSE
+
+    grant = await validate_license_key(
+        request.app.state.http_client,
+        base_url=settings.polar_api_base_url,
+        organization_id=settings.polar_organization_id,
+        benefit_id=settings.polar_benefit_id,
+        key=api_key,
+        timeout=min(settings.external_timeout_seconds, MAX_EXTERNAL_TIMEOUT_SECONDS),
+    )
+    if grant is None:
+        return None
+    if ledger.register_api_key(api_key=api_key, client=grant.client, credits=CREDITS_PER_LICENSE, provider="polar"):
+        logger.info("request_id=%s license key de Polar dada de alta", request.state.request_id)
+    return ledger.find_api_key(api_key)
+
+
 async def verify_payment_or_credits(
     request: Request,
     x_api_key: Annotated[str | None, Header(alias="X-API-Key", description="Prepaid API key.")] = None,
@@ -261,6 +285,9 @@ async def verify_payment_or_credits(
         )
 
     terms = _payment_terms(settings, price)
+
+    if x_api_key and account is None:
+        account = await _activate_polar_key(request, settings, ledger, x_api_key)
 
     if x_api_key:
         if account is None:

@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     resend_api_key: SecretStr = SecretStr("")
     email_from: str = "DM Agentic <no-reply@dmglobal.tech>"
     credits_checkout_url: str = ""
+    polar_organization_id: str = ""
+    polar_benefit_id: str = ""
+    polar_api_base_url: str = "https://api.polar.sh"
     credits_pack_price_usd: Decimal = Field(default=Decimal("0"), ge=0)
 
     @field_validator("credits_pack_price_usd", mode="before")
