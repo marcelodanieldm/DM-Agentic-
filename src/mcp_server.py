@@ -42,6 +42,7 @@ from src.schemas.mcp import (
     ToolsListResult,
 )
 from src.schemas.agent_trust import AgentTrustRequest
+from src.schemas.latam_verification import BusinessDayQuery, CounterpartyRequest, TaxIdRequest
 from src.schemas.oracle_latam import OracleLatamQuery
 from src.schemas.pre_trade import PreTradeRequest
 from src.schemas.tourism import ChinaAdaptRequest
@@ -123,6 +124,34 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         request_model=AgentTrustRequest,
     ),
     ToolDefinition(
+        name="validate_latam_tax_id",
+        description=(
+            "Validates the format and check digit of a LatAm tax id: Argentine CUIT/CUIL, Brazilian CPF or CNPJ "
+            "(including alphanumeric CNPJ), Mexican RFC or Colombian NIT. Does not query the tax authority."
+        ),
+        endpoint="/v1/latam/tax-id",
+        request_model=TaxIdRequest,
+    ),
+    ToolDefinition(
+        name="check_latam_business_day",
+        description=(
+            "Says whether a date is a business day in Argentina, Brazil, Mexico or Colombia (national holidays and "
+            "weekends) and returns the next business day."
+        ),
+        endpoint="/v1/latam/business-day",
+        request_model=BusinessDayQuery,
+        method="GET",
+    ),
+    ToolDefinition(
+        name="check_latam_counterparty",
+        description=(
+            "One call before paying or invoicing in LatAm: validates the counterparty's tax id, checks the business "
+            "day and adds the official and crypto dollar rates (AR, BR, MX), with a checksum of the result."
+        ),
+        endpoint="/v1/latam/counterparty",
+        request_model=CounterpartyRequest,
+    ),
+    ToolDefinition(
         name="search_china_ready_travel",
         description=(
             "Returns a fixed catalog of travel packages with titles in Mandarin, English or Spanish and the "
@@ -143,7 +172,8 @@ def _input_schema(model: type[BaseModel]) -> dict[str, Any]:
 def _price_suffix(price: RoutePrice) -> str:
     if price.is_free:
         return "Free."
-    return f"Price: {price.usdc:f} USDC per call (x402) or {price.credits} credits."
+    unit = "credit" if price.credits == 1 else "credits"
+    return f"Price: {price.usdc:f} USDC per call (x402) or {price.credits} {unit}."
 
 
 def build_tools() -> list[McpTool]:

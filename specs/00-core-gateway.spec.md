@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `core_gateway` |
-| Versión | 1.9.0 |
+| Versión | 1.10.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Archivos | `src/config.py`, `src/errors.py`, `src/ledger.py`, `src/gateway.py`, `src/mcp_server.py`, `src/schemas/gateway.py`, `src/schemas/mcp.py`, `src/services/x402_service.py` |
 | Pruebas | `tests/test_gateway.py`, `tests/test_mcp_server.py` |
@@ -36,6 +36,8 @@
 
 **Cambios en 1.9.0.** Autorización interna `X-Internal-Token` / `INTERNAL_API_TOKEN` (método `acp_escrow`) para los trabajos de Virtuals ACP, y servicio `acp-seller` (`specs/11-acp-seller.spec.md`). `SERVICE_VERSION` = `1.9.0`.
 
+**Cambios en 1.10.0.** Rutas pagas `POST /v1/latam/tax-id` (0.02 USDC o 1 crédito), `GET /v1/latam/business-day` (0.01 USDC o 1 crédito) y `POST /v1/latam/counterparty` (0.08 USDC o 2 créditos), `specs/13-latam-verification.spec.md`. El oráculo baja a 0.05 USDC o 1 crédito. `SERVICE_VERSION` = `1.10.0`.
+
 ## 2. Interfaz HTTP & Monetización Dual
 
 **Arranque local:** `uvicorn src.gateway:create_app --factory --port 8000`
@@ -64,8 +66,12 @@ Toda ruta bajo `/v1/` declara `Depends(verify_payment_or_credits)`, también las
 |---|---|---|---|
 | `POST /v1/pre-trade` | 0.10 USDC | 2 | 01 |
 | `POST /v1/audit-llm` | 0.03 USDC | 1 | `02-module-guardrails` |
-| `GET /v1/oracle-latam` | 0.15 USDC | 3 | `03-module-oracle-latam` |
+| `GET /v1/oracle-latam` | 0.05 USDC | 1 | `03-module-oracle-latam` |
 | `POST /v1/tourism/china-adapt` | 0.20 USDC | 4 | `04-module-tourism-esports` |
+| `POST /v1/agent-trust` | 0.05 USDC | 1 | `10-agent-trust` |
+| `POST /v1/latam/tax-id` | 0.02 USDC | 1 | `13-latam-verification` |
+| `GET /v1/latam/business-day` | 0.01 USDC | 1 | `13-latam-verification` |
+| `POST /v1/latam/counterparty` | 0.08 USDC | 2 | `13-latam-verification` |
 | `POST /v1/travel-bridge` | Gratis | 0 | `04-travel-bridge` |
 
 Una ruta que use la dependencia sin entrada en `PRICING` falla con `500 pricing_not_configured` (nunca se sirve gratis por omisión).
@@ -193,7 +199,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 {
   "status": "online",
   "service": "DM Agentic Hub",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "timestamp": "2026-12-05T01:00:00Z",
   "endpoints": [{"path": "/v1/pre-trade", "price_usdc": "0.10", "credits": 2}],
   "mcp_manifest": "/mcp/tools",
@@ -204,7 +210,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 ### 3.7 `LivenessResponse` (`GET /health`)
 
 ```json
-{"status": "ok", "version": "1.9.0"}
+{"status": "ok", "version": "1.10.0"}
 ```
 
 Ejecuta una consulta trivial contra SQLite. Si la base no responde, la respuesta es `503 database_unavailable` con `ErrorResponse`. No consulta fuentes externas.
@@ -416,7 +422,7 @@ Documento de descubrimiento. Su formato es propio del Hub: no existe un estánda
 {
   "name": "dm-agentic-hub",
   "title": "DM Agentic Hub",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "…",
   "protocol_version": "2025-06-18",
   "transport": "streamable-http",

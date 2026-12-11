@@ -26,7 +26,7 @@ router = APIRouter(tags=["Services"])
     description=(
         "Returns the official rate, the crypto rate, the percentage spread and an arbitrage signal. "
         "Data is cached for 60 seconds. "
-        "Costs 0.15 USDC via x402 (`X-Payment-Tx`) or 3 credits (`X-API-Key`). "
+        "Costs 0.05 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). "
         "You are charged only when the response is 200."
     ),
     responses={
