@@ -49,7 +49,7 @@ curl -s "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" -
 
 ## Health checks and agent discovery
 
-- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.12.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
+- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.13.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
 - `GET /.well-known/mcp.json` is the MCP server card. Submit this URL to MCP directories.
 - `POST /mcp` is the MCP endpoint (JSON-RPC 2.0, Streamable HTTP, protocol `2025-06-18`). It is hidden from OpenAPI and documented in `llms.txt`. Verify it after each deploy:
 

@@ -20,6 +20,7 @@ BASE_URL is the origin that serves this file.
 - POST /v1/agent-trust — Agent trust score. Price: 0.05 USDC per call (base or solana) or 1 credit. MCP tool: `check_agent_trust`. Checks an ERC-8004 agent on Ethereum or Base and returns a 0-100 score, a verdict and the failed checks.
 - POST /v1/latam/tax-id — Tax id check for LatAm, China and India. Price: 0.02 USDC per call (base or solana) or 1 credit. MCP tool: `validate_latam_tax_id`. Format and check digit of CUIT/CUIL, CPF, CNPJ, RFC, NIT, USCC (China), GSTIN and PAN (India).
 - GET /v1/latam/business-day — Business days for LatAm, China and India. Price: 0.01 USDC per call (base or solana) or 1 credit. MCP tool: `check_latam_business_day`. National holidays and weekends in AR, BR, MX, CO, CN and IN (with China's make-up workdays), and the next business day.
+- POST /v1/agent-ready — Agent-ready website check. Price: 0.10 USDC per call (base or solana) or 2 credits. MCP tool: `check_agent_ready_site`. Scores how ready a store, travel or docs site is for AI agents (0-100) with a fix for each gap.
 - POST /v1/latam/counterparty — Counterparty check for LatAm, China and India. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `check_latam_counterparty`. Tax id, business day and dollar rates (ECB reference rate for CN and IN) in one call, with a SHA-256 checksum.
 - POST /v1/travel-bridge — Travel catalog. Price: Free, no payment headers. MCP tool: `search_china_ready_travel`. Returns a fixed catalog of packages with titles in Mandarin, English or Spanish.
 
@@ -201,6 +202,28 @@ curl -X POST "$BASE_URL/v1/latam/counterparty" \
 
 Errors: 401, 402 and 429 as above; 422 invalid input.
 
+### POST /v1/agent-ready
+
+Input (JSON, no extra fields):
+
+- "url": public https page, usually the home page ("https://" is added if missing).
+- "profile": "commerce" (default), "travel" or "docs".
+
+200 output: `url`, `profile`, `score` (0-100), `verdict` (`READY` 75+, `PARTIAL` 45-74, `NOT_READY` below 45), `checks` (each with `id`, `passed`, `weight`, `detail`, `fix`), `jsonld_types`, `billing`, `request_id`, `checked_at`.
+
+Checks and weights: `robots_allow_agents` 15 (no robots.txt rule blocks GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot, Claude-User, Claude-SearchBot, PerplexityBot, Perplexity-User, Google-Extended or Applebot-Extended), `llms_txt` 15, `structured_data` 15 (schema.org JSON-LD types for the profile), `machine_prices` 15 for commerce and travel (an Offer with price and priceCurrency) or `llms_full_or_markdown` 15 for docs (/llms-full.txt), `agent_interface` 15 (/.well-known/mcp.json or a `rel="service-desc"` OpenAPI link), `sitemap` 10, `page_basics` 15 (title, meta description, lang).
+
+It reads at most six URLs on the site's own host, over HTTPS, from public addresses, without following redirects; the page is read up to 512 KiB.
+
+```
+curl -X POST "$BASE_URL/v1/agent-ready" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{"url": "https://example.com/", "profile": "travel"}'
+```
+
+Errors: 401, 402 and 429 as above; 404 the page did not answer 200 (not charged); 422 invalid input.
+
 ### POST /v1/travel-bridge
 
 Input (JSON, no extra fields):
@@ -227,7 +250,7 @@ Errors: 422 invalid input; 429 rate limit.
 - GET /mcp/tools — tool manifest with `inputSchema`, HTTP method, price and networks. With POST the arguments go in the JSON body; with GET, as query parameters.
 - GET /openapi.json — full OpenAPI contract.
 - GET / — service status and price table as JSON. Browsers (`Accept: text/html`) get the sales page.
-- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.12.0"}`.
+- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.13.0"}`.
 - GET /.well-known/agent-registration.json — ERC-8004 agent registration file (identity on Ethereum mainnet, Identity Registry 0x8004A169FB4a3325136EB29fA0ceB6D2e539a432).
 - GET /.well-known/mcp.json — MCP server card: endpoint, payment networks and priced tools.
 - POST /mcp — MCP server (JSON-RPC 2.0, Streamable HTTP, protocol 2025-06-18). Methods: `initialize`, `ping`, `tools/list` and `tools/call`. Each `tools/call` is charged with the same headers as the REST route (`X-API-Key` or `X-Payment-Tx`); without credentials it answers `isError` with `http_status: 402`. The body can be up to 262144 bytes; JSON-RPC batches are not accepted.

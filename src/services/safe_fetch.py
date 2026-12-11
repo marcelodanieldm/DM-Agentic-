@@ -25,6 +25,8 @@ class FetchBlocked(Exception):
 class FetchResult:
     status_code: int
     body: bytes
+    truncated: bool = False
+    content_type: str = ""
 
 
 async def system_resolver(host: str) -> list[str]:
@@ -63,8 +65,19 @@ def https_host(url: str) -> str | None:
 class SafeFetcher:
     """Aplica las reglas de 4.2 y cuenta las descargas de una consulta."""
 
-    def __init__(self, client: httpx.AsyncClient, resolver: Resolver, timeout: float, budget: int = 4) -> None:
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        resolver: Resolver,
+        timeout: float,
+        budget: int = 4,
+        *,
+        max_bytes: int = MAX_BYTES,
+        truncate: bool = False,
+    ) -> None:
         self._client = client
+        self._max_bytes = max_bytes
+        self._truncate = truncate
         self._resolver = resolver
         self._timeout = min(timeout, MAX_TIMEOUT_SECONDS)
         self._budget = budget
@@ -90,11 +103,21 @@ class SafeFetcher:
             async with self._client.stream("GET", url, timeout=self._timeout, follow_redirects=False) as response:
                 chunks: list[bytes] = []
                 size = 0
+                truncated = False
                 async for chunk in response.aiter_bytes():
                     size += len(chunk)
-                    if size > MAX_BYTES:
-                        raise FetchBlocked("cuerpo demasiado grande")
+                    if size > self._max_bytes:
+                        if not self._truncate:
+                            raise FetchBlocked("cuerpo demasiado grande")
+                        chunks.append(chunk[: len(chunk) - (size - self._max_bytes)])
+                        truncated = True
+                        break
                     chunks.append(chunk)
-                return FetchResult(status_code=response.status_code, body=b"".join(chunks))
+                return FetchResult(
+                    status_code=response.status_code,
+                    body=b"".join(chunks),
+                    truncated=truncated,
+                    content_type=response.headers.get("content-type", ""),
+                )
         except httpx.HTTPError as exc:
             raise FetchBlocked(f"http: {type(exc).__name__}") from None
