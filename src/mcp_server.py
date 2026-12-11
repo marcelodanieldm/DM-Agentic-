@@ -41,6 +41,7 @@ from src.schemas.mcp import (
     ToolCallResult,
     ToolsListResult,
 )
+from src.schemas.agent_trust import AgentTrustRequest
 from src.schemas.oracle_latam import OracleLatamQuery
 from src.schemas.pre_trade import PreTradeRequest
 from src.schemas.tourism import ChinaAdaptRequest
@@ -110,6 +111,16 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         ),
         endpoint="/v1/tourism/china-adapt",
         request_model=ChinaAdaptRequest,
+    ),
+    ToolDefinition(
+        name="check_agent_trust",
+        description=(
+            "Checks an ERC-8004 agent on Ethereum or Base: on-chain identity, registration file, back-link, "
+            "domain verification, endpoint liveness and on-chain feedback. Returns a 0-100 trust score, a "
+            "verdict and the failed checks."
+        ),
+        endpoint="/v1/agent-trust",
+        request_model=AgentTrustRequest,
     ),
     ToolDefinition(
         name="search_china_ready_travel",

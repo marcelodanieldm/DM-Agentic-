@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.7.0"
+    "version": "1.8.0"
   },
   "paths": {
     "/health": {
@@ -588,6 +588,136 @@
         }
       }
     },
+    "/v1/agent-trust": {
+      "post": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Trust score for an ERC-8004 agent (Ethereum and Base)",
+        "description": "Checks an agent's on-chain identity, registration file, back-link, domain verification, endpoint liveness and on-chain feedback, and returns a 0-100 score with a verdict. Costs 0.05 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "operationId": "agent_trust_v1_agent_trust_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentTrustRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTrustResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment missing or invalid, or not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The agent does not exist on that network. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The RPC node did not respond. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/travel-bridge": {
       "post": {
         "tags": [
@@ -681,6 +811,143 @@
   },
   "components": {
     "schemas": {
+      "AgentTrustRequest": {
+        "properties": {
+          "chain": {
+            "type": "string",
+            "enum": [
+              "ethereum",
+              "base"
+            ],
+            "title": "Chain",
+            "description": "Network of the ERC-8004 Identity Registry: 'ethereum' or 'base'."
+          },
+          "agent_id": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Agent Id",
+            "description": "ERC-8004 agentId (the ERC-721 tokenId)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chain",
+          "agent_id"
+        ],
+        "title": "AgentTrustRequest",
+        "examples": [
+          {
+            "agent_id": 56903,
+            "chain": "ethereum"
+          }
+        ]
+      },
+      "AgentTrustResponse": {
+        "properties": {
+          "chain": {
+            "type": "string",
+            "enum": [
+              "ethereum",
+              "base"
+            ],
+            "title": "Chain"
+          },
+          "agent_id": {
+            "type": "integer",
+            "title": "Agent Id"
+          },
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "agent_wallet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Wallet"
+          },
+          "agent_uri": {
+            "type": "string",
+            "title": "Agent Uri"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "TRUSTED",
+              "CAUTION",
+              "UNTRUSTED"
+            ],
+            "title": "Verdict"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "checks": {
+            "$ref": "#/components/schemas/TrustChecks"
+          },
+          "reputation": {
+            "$ref": "#/components/schemas/ReputationSummary"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chain",
+          "agent_id",
+          "owner",
+          "agent_wallet",
+          "agent_uri",
+          "name",
+          "score",
+          "verdict",
+          "flags",
+          "checks",
+          "reputation",
+          "billing",
+          "request_id",
+          "checked_at"
+        ],
+        "title": "AgentTrustResponse"
+      },
       "AuditLLMRequest": {
         "properties": {
           "prompt": {
@@ -1444,6 +1711,36 @@
         ],
         "title": "PreTradeResponse"
       },
+      "ReputationSummary": {
+        "properties": {
+          "feedback_count": {
+            "type": "integer",
+            "title": "Feedback Count"
+          },
+          "unique_clients": {
+            "type": "integer",
+            "title": "Unique Clients"
+          },
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feedback_count",
+          "unique_clients",
+          "average"
+        ],
+        "title": "ReputationSummary"
+      },
       "RiskFlag": {
         "properties": {
           "code": {
@@ -1612,6 +1909,44 @@
           "settlement_note"
         ],
         "title": "TravelSearchResponse"
+      },
+      "TrustChecks": {
+        "properties": {
+          "registration_valid": {
+            "type": "boolean",
+            "title": "Registration Valid"
+          },
+          "back_link": {
+            "type": "boolean",
+            "title": "Back Link"
+          },
+          "domain_verified": {
+            "type": "boolean",
+            "title": "Domain Verified"
+          },
+          "endpoint_live": {
+            "type": "boolean",
+            "title": "Endpoint Live"
+          },
+          "x402_declared": {
+            "type": "boolean",
+            "title": "X402 Declared"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "registration_valid",
+          "back_link",
+          "domain_verified",
+          "endpoint_live",
+          "x402_declared",
+          "active"
+        ],
+        "title": "TrustChecks"
       },
       "ValidationError": {
         "properties": {

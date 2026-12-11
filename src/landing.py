@@ -13,6 +13,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 TEMPLATE_PATH = STATIC_DIR / "landing.html"
 LOGO_PATH = STATIC_DIR / "dm-global-logo.svg"
 FALLBACK_URL = "https://dmglobal.tech"
+NUMBER_WORDS = {3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten"}
 
 # Texto de venta por ruta. El precio y la herramienta MCP salen de PRICING y TOOL_DEFINITIONS.
 SERVICE_COPY: dict[str, tuple[str, str, str]] = {
@@ -39,6 +40,12 @@ SERVICE_COPY: dict[str, tuple[str, str, str]] = {
         "Turns a tour description into a Xiaohongshu title and listing in Simplified Chinese, with a "
         "suggested price in yuan.",
         "var(--yellow)",
+    ),
+    "/v1/agent-trust": (
+        "Agent trust score",
+        "Before your agent pays another agent, check it: ERC-8004 identity, registration file, verified "
+        "domain, live endpoint and on-chain feedback, rolled into a 0-100 score.",
+        "var(--blue)",
     ),
     "/v1/travel-bridge": (
         "Travel catalog",
@@ -127,6 +134,7 @@ def render_landing(settings: Settings, version: str) -> str:
         "{{BUY_LABEL}}": "Buy credits" if checkout else "Get credits",
         "{{SERVICE_CARDS}}": cards,
         "{{SERVICE_COUNT}}": str(count),
+        "{{SERVICE_COUNT_WORD}}": NUMBER_WORDS.get(count, str(count)),
         "{{PACK_CREDITS}}": f"{CREDITS_PER_LICENSE:,}",
         "{{PACK_PRICE}}": price_html,
         "{{YIELD_ROWS}}": rows,
