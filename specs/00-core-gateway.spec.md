@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `core_gateway` |
-| Versión | 1.16.0 |
+| Versión | 1.17.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Archivos | `src/config.py`, `src/errors.py`, `src/ledger.py`, `src/gateway.py`, `src/mcp_server.py`, `src/schemas/gateway.py`, `src/schemas/mcp.py`, `src/services/x402_service.py` |
 | Pruebas | `tests/test_gateway.py`, `tests/test_mcp_server.py` |
@@ -50,6 +50,8 @@
 
 **Cambios en 1.16.0.** Ruta paga `POST /v1/spend/check` (0.01 USDC o 1 crédito, spec 22) y `GET /v1/spend/summary` (gratis, solo `X-API-Key`). Tabla `spend_log`. Nuevo error `invalid_query` (422). `SERVICE_VERSION` = `1.16.0`.
 
+**Cambios en 1.17.0.** Ruta paga `POST /v1/commerce/catalog` (0.10 USDC o 2 créditos, spec 23), ruta gratuita `GET /v1/commerce/search` y páginas públicas `/stores/{slug}/llms.txt`, `/products.json` y `/catalog.jsonld`. Tabla `store_catalogs`. Errores nuevos `store_slug_taken` (409) y `no_valid_products` (422). `SERVICE_VERSION` = `1.17.0`.
+
 ## 2. Interfaz HTTP & Monetización Dual
 
 **Arranque local:** `uvicorn src.gateway:create_app --factory --port 8000`
@@ -89,6 +91,8 @@ Toda ruta bajo `/v1/` declara `Depends(verify_payment_or_credits)`, también las
 | `POST /v1/travel/booking-guard` | 0.03 USDC | 1 | `20-booking-guard` |
 | `POST /v1/localize` | 0.03 USDC | 1 | `21-localize` |
 | `POST /v1/spend/check` | 0.01 USDC | 1 | `22-spend-limits` |
+| `POST /v1/commerce/catalog` | 0.10 USDC | 2 | `23-agent-commerce` |
+| `GET /v1/commerce/search` | Gratis | 0 | `23-agent-commerce` |
 | `POST /v1/watches` | Solo créditos | 100 cada 30 días | `19-watches` |
 | `POST /v1/travel-bridge` | Gratis | 0 | `04-travel-bridge` |
 
@@ -217,7 +221,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 {
   "status": "online",
   "service": "DM Agentic Hub",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "timestamp": "2026-12-05T01:00:00Z",
   "endpoints": [{"path": "/v1/pre-trade", "price_usdc": "0.10", "credits": 2}],
   "mcp_manifest": "/mcp/tools",
@@ -228,7 +232,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 ### 3.7 `LivenessResponse` (`GET /health`)
 
 ```json
-{"status": "ok", "version": "1.16.0"}
+{"status": "ok", "version": "1.17.0"}
 ```
 
 Ejecuta una consulta trivial contra SQLite. Si la base no responde, la respuesta es `503 database_unavailable` con `ErrorResponse`. No consulta fuentes externas.
@@ -440,7 +444,7 @@ Documento de descubrimiento. Su formato es propio del Hub: no existe un estánda
 {
   "name": "dm-agentic-hub",
   "title": "DM Agentic Hub",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "description": "…",
   "protocol_version": "2025-06-18",
   "transport": "streamable-http",

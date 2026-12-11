@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.16.0"
+    "version": "1.17.0"
   },
   "paths": {
     "/health": {
@@ -1718,6 +1718,253 @@
         }
       }
     },
+    "/v1/commerce/catalog": {
+      "post": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Make a store's catalog readable and buyable by AI agents",
+        "description": "Turns a product list or a CSV export (Tiendanube, WooCommerce or your own columns, in English, Spanish or Portuguese) into schema.org Product data, an llms.txt file and a JSON feed, and lists what each product is missing (description, image, URL). With `X-API-Key`, `store_slug` and `publish`, the Hub hosts the catalog under /stores/{slug}/ and agents can search it for free. Costs 0.10 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "operationId": "build_catalog_v1_commerce_catalog_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment missing or invalid, or not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The store slug belongs to another API key. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or no valid products. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commerce/search": {
+      "get": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Search a store catalog published on the Hub (free)",
+        "description": "Finds products by words in a store published with /v1/commerce/catalog. Free; rate limited.",
+        "operationId": "search_catalog_v1_commerce_search_get",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$",
+              "description": "Store slug published on DM Agentic Hub.",
+              "title": "Store"
+            },
+            "description": "Store slug published on DM Agentic Hub."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "Words to search in name, description and category.",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Words to search in name, description and category."
+          },
+          {
+            "name": "max_results",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 10,
+              "title": "Max Results"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogSearchResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No store with that slug.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/localize": {
       "post": {
         "tags": [
@@ -2988,6 +3235,389 @@
           "source"
         ],
         "title": "BusinessDayResult"
+      },
+      "CatalogProduct": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id",
+            "description": "Your product id or SKU."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "price": {
+            "type": "number",
+            "maximum": 100000000.0,
+            "minimum": 0.0,
+            "title": "Price"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "ISO 4217. Default: the store's."
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^https://[^\\s<>\\\"']{3,2000}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Product page (https)."
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^https://[^\\s<>\\\"']{3,2000}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "in_stock",
+              "out_of_stock",
+              "preorder"
+            ],
+            "title": "Availability",
+            "default": "in_stock"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "buy_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^https://[^\\s<>\\\"']{3,2000}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buy Url",
+            "description": "Direct checkout or payment link, for example a Mercado Pago link."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "price"
+        ],
+        "title": "CatalogProduct"
+      },
+      "CatalogRequest": {
+        "properties": {
+          "store_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Store Name"
+          },
+          "base_url": {
+            "type": "string",
+            "pattern": "^https://[^\\s<>\\\"']{3,2000}$",
+            "title": "Base Url",
+            "description": "Store home page (https)."
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "default": "USD"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "es",
+              "pt"
+            ],
+            "title": "Language",
+            "default": "es"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact",
+            "description": "WhatsApp, email or page for orders."
+          },
+          "products": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CatalogProduct"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Products"
+          },
+          "csv": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csv",
+            "description": "Product export as CSV (Tiendanube, WooCommerce or your own columns)."
+          },
+          "url_pattern": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Url Pattern",
+            "description": "Builds the product URL from a slug column when the CSV has no URL.",
+            "default": "{base_url}/productos/{slug}/"
+          },
+          "store_slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Slug",
+            "description": "Public name for publishing, 3 to 40 lowercase letters, digits, '-'."
+          },
+          "publish": {
+            "type": "boolean",
+            "title": "Publish",
+            "description": "With X-API-Key and store_slug, host the catalog for agents.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "store_name",
+          "base_url"
+        ],
+        "title": "CatalogRequest",
+        "examples": [
+          {
+            "base_url": "https://example.com",
+            "currency": "ARS",
+            "language": "es",
+            "products": [
+              {
+                "id": "sku-1",
+                "name": "Yerba mate 1 kg",
+                "price": 5900,
+                "url": "https://example.com/p/1"
+              }
+            ],
+            "store_name": "Example Store"
+          }
+        ]
+      },
+      "CatalogResponse": {
+        "properties": {
+          "store_name": {
+            "type": "string",
+            "title": "Store Name"
+          },
+          "product_count": {
+            "type": "integer",
+            "title": "Product Count"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedRow"
+            },
+            "type": "array",
+            "title": "Skipped"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/ProductIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "jsonld": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Jsonld"
+          },
+          "llms_txt": {
+            "type": "string",
+            "title": "Llms Txt"
+          },
+          "feed": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Feed"
+          },
+          "published": {
+            "type": "boolean",
+            "title": "Published"
+          },
+          "public_urls": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Urls"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_name",
+          "product_count",
+          "skipped",
+          "issues",
+          "jsonld",
+          "llms_txt",
+          "feed",
+          "published",
+          "public_urls",
+          "billing",
+          "request_id",
+          "generated_at"
+        ],
+        "title": "CatalogResponse"
+      },
+      "CatalogSearchResponse": {
+        "properties": {
+          "store": {
+            "type": "string",
+            "title": "Store"
+          },
+          "store_name": {
+            "type": "string",
+            "title": "Store Name"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Results"
+          },
+          "total_products": {
+            "type": "integer",
+            "title": "Total Products"
+          },
+          "feed_url": {
+            "type": "string",
+            "title": "Feed Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store",
+          "store_name",
+          "currency",
+          "contact",
+          "query",
+          "results",
+          "total_products",
+          "feed_url"
+        ],
+        "title": "CatalogSearchResponse"
       },
       "ChinaAdaptRequest": {
         "properties": {
@@ -4273,6 +4903,34 @@
         ],
         "title": "PreTradeResponse"
       },
+      "ProductIssue": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "issues": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "missing_description",
+                "missing_image",
+                "missing_url",
+                "price_zero",
+                "out_of_stock"
+              ]
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "issues"
+        ],
+        "title": "ProductIssue"
+      },
       "ReadyCheck": {
         "properties": {
           "id": {
@@ -4434,6 +5092,24 @@
           "severity"
         ],
         "title": "RiskFlag"
+      },
+      "SkippedRow": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "reason"
+        ],
+        "title": "SkippedRow"
       },
       "SpendCheckRequest": {
         "properties": {

@@ -79,6 +79,16 @@ SERVICE_COPY: dict[str, tuple[str, str, str]] = {
         "Before an agent pays: approve, ask a person or block, with running totals per agent, day, month and team.",
         "var(--coral)",
     ),
+    "/v1/commerce/catalog": (
+        "Store catalog for agents",
+        "A product list or CSV becomes schema.org data, llms.txt and a JSON feed agents can search and buy from.",
+        "var(--coral)",
+    ),
+    "/v1/commerce/search": (
+        "Search a store",
+        "Free search in store catalogs published on the Hub: price, availability and buy link.",
+        "var(--green)",
+    ),
     "/v1/localize": (
         "Translation for agents",
         "Product and travel texts in English, Spanish, Portuguese or Chinese, with prices and links checked.",
