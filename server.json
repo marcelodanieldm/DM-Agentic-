@@ -1,0 +1,32 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.marcelodanieldm/dm-agentic-hub",
+  "title": "DM Agentic Hub",
+  "description": "Pay-per-call token risk scans, LLM answer audits, LatAm FX rates and travel data for AI agents.",
+  "version": "1.6.0",
+  "websiteUrl": "https://agentic.dmglobal.tech",
+  "repository": {
+    "url": "https://github.com/marcelodanieldm/DM-Agentic-",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://agentic.dmglobal.tech/mcp",
+      "headers": [
+        {
+          "name": "X-API-Key",
+          "description": "Prepaid API key (a Polar license key). Omit it to pay per call with x402 instead.",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "X-Payment-Tx",
+          "description": "x402 payment proof, <network>:<tx_ref>, after paying the USDC amount from the 402 response.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

@@ -58,6 +58,10 @@ curl -s https://agentic.dmglobal.tech/health
 curl -s -X POST https://agentic.dmglobal.tech/mcp -H 'Content-Type: application/json' -H 'MCP-Protocol-Version: 2025-06-18' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
+## MCP registry
+
+`server.json` describes the remote MCP server for the official registry (`registry.modelcontextprotocol.io`) as `io.github.marcelodanieldm/dm-agentic-hub`. The workflow `.github/workflows/publish-mcp.yml` publishes it with GitHub OIDC (no secret) whenever `server.json` changes on `main`. Bump `version` in `server.json` to publish an update. Directories such as PulseMCP read from the official registry.
+
 ## Sales page and checkout link
 
 Browsers that open `https://agentic.dmglobal.tech/` get the sales page (`specs/07-landing-and-checkout.spec.md`); agents and `curl` keep getting the JSON status. Set two repository **variables** (Settings > Secrets and variables > Actions > Variables), not secrets:
