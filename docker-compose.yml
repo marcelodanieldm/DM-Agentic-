@@ -20,6 +20,20 @@ services:
       - traefik.http.routers.dm-agentic.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
       - traefik.http.services.dm-agentic.loadbalancer.server.port=8000
 
+  acp-seller:
+    # Vendedor en Virtuals ACP (specs/11-acp-seller.spec.md). Sin configuración, termina y no reintenta en bucle.
+    build:
+      context: ./acp-seller
+    restart: on-failure:3
+    env_file:
+      - .env
+    environment:
+      - GATEWAY_URL=http://app:8000
+    depends_on:
+      - app
+    networks:
+      - edge
+
 networks:
   edge:
     external: true
