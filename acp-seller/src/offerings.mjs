@@ -3,6 +3,22 @@
 const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const MAX_AGENT_ID = 2n ** 63n - 1n;
+const DOMAIN = /^(www\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const KINDS = ["hotel", "flight", "tour", "transfer", "package", "other"];
+const LANGS = ["en", "es", "pt", "zh"];
+
+function validChain(req) {
+  if (req.chain !== "ethereum" && req.chain !== "base") return "chain must be 'ethereum' or 'base'";
+  if (!Number.isSafeInteger(req.agent_id) || req.agent_id < 0 || BigInt(req.agent_id) > MAX_AGENT_ID) {
+    return "agent_id must be a non-negative integer";
+  }
+  return null;
+}
+
+function isObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
 import { reviewDeliverable } from "./evaluator.mjs";
 
@@ -23,13 +39,7 @@ export const OFFERINGS = {
     priceUsdc: 0.05,
     route: "/v1/agent-trust",
     keys: ["chain", "agent_id"],
-    validate(req) {
-      if (req.chain !== "ethereum" && req.chain !== "base") return "chain must be 'ethereum' or 'base'";
-      if (!Number.isSafeInteger(req.agent_id) || req.agent_id < 0 || BigInt(req.agent_id) > MAX_AGENT_ID) {
-        return "agent_id must be a non-negative integer";
-      }
-      return null;
-    },
+    validate: validChain,
   },
   deliverable_check: {
     priceUsdc: 0.02,
@@ -47,11 +57,81 @@ export const OFFERINGS = {
       return reviewDeliverable(req.requirement, req.deliverable);
     },
   },
+  know_your_agent: {
+    priceUsdc: 0.08,
+    route: "/v1/kya",
+    keys: ["chain", "agent_id"],
+    optional: ["amount_usd", "policy"],
+    validate(req) {
+      const problem = validChain(req);
+      if (problem) return problem;
+      if (req.amount_usd !== undefined && !(typeof req.amount_usd === "number" && req.amount_usd >= 0)) {
+        return "amount_usd must be a number >= 0";
+      }
+      if (req.policy !== undefined && !isObject(req.policy)) return "policy must be a JSON object";
+      return null;
+    },
+  },
+  check_travel_booking: {
+    priceUsdc: 0.03,
+    route: "/v1/travel/booking-guard",
+    keys: ["kind", "merchant", "amount_usd", "check_in"],
+    optional: ["check_out", "refundable", "free_cancellation_until", "travelers", "summary_language", "policy"],
+    validate(req) {
+      if (!KINDS.includes(req.kind)) return `kind must be one of: ${KINDS.join(", ")}`;
+      if (typeof req.merchant !== "string" || !DOMAIN.test(req.merchant.trim())) {
+        return "merchant must be a domain such as example.com";
+      }
+      if (typeof req.amount_usd !== "number" || !(req.amount_usd > 0)) return "amount_usd must be a number > 0";
+      if (typeof req.check_in !== "string" || !ISO_DATE.test(req.check_in)) return "check_in must be YYYY-MM-DD";
+      if (req.check_out !== undefined && req.check_out !== null
+          && (typeof req.check_out !== "string" || !ISO_DATE.test(req.check_out))) {
+        return "check_out must be YYYY-MM-DD";
+      }
+      if (req.summary_language !== undefined && !["en", "es", "pt"].includes(req.summary_language)) {
+        return "summary_language must be en, es or pt";
+      }
+      if (req.policy !== undefined && !isObject(req.policy)) return "policy must be a JSON object";
+      return null;
+    },
+  },
+  localize_for_agents: {
+    priceUsdc: 0.03,
+    route: "/v1/localize",
+    keys: ["target", "items"],
+    optional: ["locale", "source", "glossary", "tone"],
+    validate(req) {
+      if (!LANGS.includes(req.target)) return `target must be one of: ${LANGS.join(", ")}`;
+      const items = req.items;
+      if (!Array.isArray(items) || items.length < 1 || items.length > 20) return "items must have 1 to 20 entries";
+      const ids = new Set();
+      let total = 0;
+      for (const item of items) {
+        if (!isObject(item) || typeof item.id !== "string" || typeof item.text !== "string" || !item.text) {
+          return "each item needs an 'id' and a non-empty 'text' string";
+        }
+        ids.add(item.id);
+        total += item.text.length;
+      }
+      if (ids.size !== items.length) return "item ids must be unique";
+      if (total > 3000) return "items may have at most 3000 characters in total";
+      if (req.glossary !== undefined && !(Array.isArray(req.glossary) && req.glossary.every((t) => typeof t === "string"))) {
+        return "glossary must be a list of strings";
+      }
+      return null;
+    },
+  },
 };
 
 function sameKeys(obj, keys) {
   const actual = Object.keys(obj).sort();
   return actual.length === keys.length && [...keys].sort().every((k, i) => k === actual[i]);
+}
+
+/** Tiene todas las claves obligatorias y ninguna fuera de las obligatorias u opcionales. */
+function fitsKeys(obj, offering) {
+  const allowed = new Set([...offering.keys, ...(offering.optional ?? [])]);
+  return offering.keys.every((k) => k in obj) && Object.keys(obj).every((k) => allowed.has(k));
 }
 
 /** Devuelve {name, offering, requirement} o {error}. */
@@ -69,8 +149,9 @@ export function resolveRequirement(description, content) {
   if (!name) name = Object.keys(OFFERINGS).find((key) => sameKeys(requirement, OFFERINGS[key].keys)) ?? null;
   if (!name) return { error: `unknown offering; available: ${Object.keys(OFFERINGS).join(", ")}` };
   const offering = OFFERINGS[name];
-  if (!sameKeys(requirement, offering.keys)) {
-    return { error: `${name} requires exactly these fields: ${offering.keys.join(", ")}` };
+  if (!fitsKeys(requirement, offering)) {
+    const optional = offering.optional?.length ? `; optional: ${offering.optional.join(", ")}` : "";
+    return { error: `${name} requires these fields: ${offering.keys.join(", ")}${optional}` };
   }
   const problem = offering.validate(requirement);
   if (problem) return { error: problem };

@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `acp_seller` (servicio Node aparte) + autorización interna en el Core Gateway |
-| Versión | 1.2.0 |
+| Versión | 1.3.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | Specs 00 (1.8.0), 01 y 10 |
 | Archivos | `acp-seller/` (Node 20+, `@virtuals-protocol/acp-node-v2`), `src/gateway.py`, `src/config.py`, `docker-compose.yml`, `.github/workflows/deploy.yml` |
@@ -25,6 +25,11 @@ Se cargan en el Service Registry de Virtuals (`app.virtuals.io`).
 | `pre_trade_scan` | 0.10 | `{"network": "base"\|"solana", "token_address": string}` | `POST /v1/pre-trade` | 5 min |
 | `agent_trust_check` | 0.05 | `{"chain": "ethereum"\|"base", "agent_id": integer ≥ 0}` | `POST /v1/agent-trust` | 5 min |
 | `deliverable_check` | 0.02 | `{"requirement": string\|object, "deliverable": string}` | — (se resuelve dentro de `acp-seller`) | 5 min |
+| `know_your_agent` | 0.08 | `{"chain", "agent_id"}` + opcionales `amount_usd`, `policy` | `POST /v1/kya` | 5 min |
+| `check_travel_booking` | 0.03 | `{"kind", "merchant", "amount_usd", "check_in"}` + opcionales `check_out`, `refundable`, `free_cancellation_until`, `travelers`, `summary_language`, `policy` | `POST /v1/travel/booking-guard` | 5 min |
+| `localize_for_agents` | 0.03 | `{"target", "items"}` + opcionales `locale`, `source`, `glossary`, `tone` | `POST /v1/localize` | 5 min |
+
+**Desde 1.3.0** una oferta puede tener campos opcionales: el requisito debe traer todos los obligatorios y ningún campo fuera de los obligatorios y opcionales. Si la descripción del trabajo no nombra la oferta, se infiere por las claves obligatorias exactas (sin opcionales), en el orden de la tabla. Las tres ofertas nuevas no llevan la suscripción mensual: `localize_for_agents` usa Gemini y tiene costo por llamada.
 
 ## 3. Flujo del vendedor (ACP v2)
 
