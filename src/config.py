@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     qa_contact_url_en: str = "https://form.jotform.com/263444679460062"
     qa_contact_url_es: str = "https://form.jotform.com/263444923513053"
     qa_contact_url_pt: str = "https://form.jotform.com/263444502940050"
+    # Formularios «Pedir propuesta» de /ready y /staff (spec 17).
+    proposal_contact_url_en: str = "https://form.jotform.com/263445156182054"
+    proposal_contact_url_es: str = "https://form.jotform.com/263445442234050"
+    proposal_contact_url_pt: str = "https://form.jotform.com/263445101361043"
     internal_api_token: SecretStr = SecretStr("")
     polar_organization_id: str = ""
     polar_benefit_id: str = ""
