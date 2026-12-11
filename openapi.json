@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.12.0"
+    "version": "1.13.0"
   },
   "paths": {
     "/health": {
@@ -1077,6 +1077,126 @@
         }
       }
     },
+    "/v1/agent-ready": {
+      "post": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Is this website ready for AI agents?",
+        "description": "Checks a public website the way an AI shopping or research agent sees it: robots.txt rules for AI agents, /llms.txt, schema.org JSON-LD, machine-readable prices (stores and travel) or /llms-full.txt (docs), an MCP manifest or OpenAPI description, a sitemap and the page basics. Returns a 0-100 score, a verdict and a fix for each failed check. Reads at most six public URLs on the site. Costs 0.10 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200; an unreachable page is 404 and is not charged.",
+        "operationId": "agent_ready_v1_agent_ready_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentReadyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentReadyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment missing or invalid, or not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The page did not answer 200. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request or URL. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/travel-bridge": {
       "post": {
         "tags": [
@@ -1170,6 +1290,111 @@
   },
   "components": {
     "schemas": {
+      "AgentReadyRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 4,
+            "title": "Url",
+            "description": "Public https page to check, usually the home page. 'https://' is added if missing."
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "commerce",
+              "travel",
+              "docs"
+            ],
+            "title": "Profile",
+            "description": "'commerce' (online store), 'travel' (agency, hotel, tours) or 'docs' (software documentation).",
+            "default": "commerce"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "AgentReadyRequest",
+        "examples": [
+          {
+            "profile": "commerce",
+            "url": "https://example.com/"
+          }
+        ]
+      },
+      "AgentReadyResponse": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "commerce",
+              "travel",
+              "docs"
+            ],
+            "title": "Profile"
+          },
+          "score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "PARTIAL",
+              "NOT_READY"
+            ],
+            "title": "Verdict"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ReadyCheck"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "jsonld_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Jsonld Types"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "profile",
+          "score",
+          "verdict",
+          "checks",
+          "jsonld_types",
+          "billing",
+          "request_id",
+          "checked_at"
+        ],
+        "title": "AgentReadyResponse"
+      },
       "AgentTrustRequest": {
         "properties": {
           "chain": {
@@ -2367,6 +2592,56 @@
           "billing"
         ],
         "title": "PreTradeResponse"
+      },
+      "ReadyCheck": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "robots_allow_agents",
+              "llms_txt",
+              "structured_data",
+              "machine_prices",
+              "llms_full_or_markdown",
+              "agent_interface",
+              "sitemap",
+              "page_basics"
+            ],
+            "title": "Id"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "weight": {
+            "type": "integer",
+            "title": "Weight"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "passed",
+          "weight",
+          "detail",
+          "fix"
+        ],
+        "title": "ReadyCheck"
       },
       "ReferenceRate": {
         "properties": {

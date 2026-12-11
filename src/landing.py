@@ -64,6 +64,12 @@ SERVICE_COPY: dict[str, tuple[str, str, str]] = {
         "Tax id, business day and dollar rates in one call, with a checksum you can keep for your records.",
         "var(--coral)",
     ),
+    "/v1/agent-ready": (
+        "Agent-ready website check",
+        "Can AI agents read, price and buy from this site? robots.txt, llms.txt, schema.org prices, MCP and a "
+        "fix for every gap.",
+        "var(--blue)",
+    ),
     "/v1/travel-bridge": (
         "Travel catalog",
         "A sample catalog of travel packages with titles in Mandarin, English or Spanish and the payment "

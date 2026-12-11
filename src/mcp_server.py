@@ -41,6 +41,7 @@ from src.schemas.mcp import (
     ToolCallResult,
     ToolsListResult,
 )
+from src.schemas.agent_ready import AgentReadyRequest
 from src.schemas.agent_trust import AgentTrustRequest
 from src.schemas.latam_verification import BusinessDayQuery, CounterpartyRequest, TaxIdRequest
 from src.schemas.oracle_latam import OracleLatamQuery
@@ -153,6 +154,16 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         ),
         endpoint="/v1/latam/counterparty",
         request_model=CounterpartyRequest,
+    ),
+    ToolDefinition(
+        name="check_agent_ready_site",
+        description=(
+            "Checks whether a website is ready for AI agents (store, travel business or software docs): robots.txt "
+            "rules for AI agents, llms.txt, schema.org data, machine-readable prices, MCP or OpenAPI, sitemap. "
+            "Returns a 0-100 score and a fix for each failed check."
+        ),
+        endpoint="/v1/agent-ready",
+        request_model=AgentReadyRequest,
     ),
     ToolDefinition(
         name="search_china_ready_travel",
