@@ -94,3 +94,11 @@ test("AC-08 new offerings reject bad requirements", () => {
     assert.ok(resolveRequirement(desc, JSON.stringify(req)).error, JSON.stringify(req));
   }
 });
+
+test("AC-09 check_spend offering", () => {
+  const ok = resolveRequirement("check_spend", JSON.stringify({ agent_id: "buyer-1", amount_usd: 20, merchant: "a.com", spent_month_usd: 80 }));
+  assert.equal(ok.offering.route, "/v1/spend/check");
+  assert.equal(ok.offering.priceUsdc, 0.01);
+  assert.ok(resolveRequirement("check_spend", JSON.stringify({ agent_id: "a b", amount_usd: 1, merchant: "a.com" })).error);
+  assert.ok(resolveRequirement("check_spend", JSON.stringify({ agent_id: "a", amount_usd: 1, merchant: "a.com", record: true })).error);
+});

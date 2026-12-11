@@ -74,6 +74,11 @@ SERVICE_COPY: dict[str, tuple[str, str, str]] = {
         "Before your travel agent pays: approve, ask a person or block, from your limits, dates and refund terms.",
         "var(--coral)",
     ),
+    "/v1/spend/check": (
+        "Spending limits for agents",
+        "Before an agent pays: approve, ask a person or block, with running totals per agent, day, month and team.",
+        "var(--coral)",
+    ),
     "/v1/localize": (
         "Translation for agents",
         "Product and travel texts in English, Spanish, Portuguese or Chinese, with prices and links checked.",

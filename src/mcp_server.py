@@ -46,6 +46,7 @@ from src.schemas.agent_trust import AgentTrustRequest
 from src.schemas.booking_guard import BookingGuardRequest
 from src.schemas.kya import KyaRequest
 from src.schemas.localize import LocalizeRequest
+from src.schemas.spend import SpendCheckRequest
 from src.schemas.latam_verification import BusinessDayQuery, CounterpartyRequest, TaxIdRequest
 from src.schemas.oracle_latam import OracleLatamQuery
 from src.schemas.pre_trade import PreTradeRequest
@@ -176,6 +177,16 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         ),
         endpoint="/v1/travel/booking-guard",
         request_model=BookingGuardRequest,
+    ),
+    ToolDefinition(
+        name="check_spend",
+        description=(
+            "Before your agent pays anything: APPROVE, ASK_HUMAN or BLOCK from your limits per payment, day, month, "
+            "category and team, and your allowed or blocked sellers, with reasons and an approval message. With "
+            "X-API-Key the Hub keeps each agent's totals."
+        ),
+        endpoint="/v1/spend/check",
+        request_model=SpendCheckRequest,
     ),
     ToolDefinition(
         name="localize_for_agents",

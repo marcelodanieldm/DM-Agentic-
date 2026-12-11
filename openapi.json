@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.15.0"
+    "version": "1.16.0"
   },
   "paths": {
     "/health": {
@@ -1838,6 +1838,196 @@
         }
       }
     },
+    "/v1/spend/check": {
+      "post": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Spending limits: may your agent make this payment?",
+        "description": "Before an AI agent pays, answers APPROVE, ASK_HUMAN or BLOCK from your limits per payment, per day, per month, per category and per team, and your allowed or blocked sellers and categories, with the reasons and a short approval message in English, Spanish or Portuguese. With `X-API-Key` the Hub keeps each agent's totals and records approved payments; with x402 send `spent_today_usd` and `spent_month_usd`. Costs 0.01 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "operationId": "spend_check_v1_spend_check_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendCheckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendCheckResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment missing or invalid, or not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/spend/summary": {
+      "get": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Spending summary per agent (free, X-API-Key only)",
+        "description": "What each agent of your API key spent today and in a month (UTC), with its top sellers. Free.",
+        "operationId": "spend_summary_v1_spend_summary_get",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM, UTC. Default: current month.",
+              "title": "Month"
+            },
+            "description": "YYYY-MM, UTC. Default: current month."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/travel-bridge": {
       "post": {
         "tags": [
@@ -2035,6 +2225,42 @@
           "checked_at"
         ],
         "title": "AgentReadyResponse"
+      },
+      "AgentSpend": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "title": "Agent Id"
+          },
+          "spent_today_usd": {
+            "type": "number",
+            "title": "Spent Today Usd"
+          },
+          "spent_month_usd": {
+            "type": "number",
+            "title": "Spent Month Usd"
+          },
+          "payments_month": {
+            "type": "integer",
+            "title": "Payments Month"
+          },
+          "top_merchants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Top Merchants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent_id",
+          "spent_today_usd",
+          "spent_month_usd",
+          "payments_month",
+          "top_merchants"
+        ],
+        "title": "AgentSpend"
       },
       "AgentTrustRequest": {
         "properties": {
@@ -4208,6 +4434,395 @@
           "severity"
         ],
         "title": "RiskFlag"
+      },
+      "SpendCheckRequest": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Agent Id",
+            "description": "Your name for the agent that pays."
+          },
+          "amount_usd": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Amount Usd",
+            "description": "Amount to pay, in USD."
+          },
+          "merchant": {
+            "type": "string",
+            "maxLength": 253,
+            "minLength": 3,
+            "title": "Merchant",
+            "description": "Seller domain, for example example.com."
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "Spending category, for example travel, ads or software.",
+            "default": "other"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/SpendPolicy",
+            "description": "Your rules. All fields optional."
+          },
+          "human_approved": {
+            "type": "boolean",
+            "title": "Human Approved",
+            "description": "A person already approved this payment: ASK_HUMAN reasons are skipped; BLOCK reasons still apply.",
+            "default": false
+          },
+          "record": {
+            "type": "boolean",
+            "title": "Record",
+            "description": "With X-API-Key, add an approved payment to the agent's totals.",
+            "default": true
+          },
+          "payment_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_.:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Ref",
+            "description": "Your id for the payment; the same id is never counted twice."
+          },
+          "spent_today_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent Today Usd",
+            "description": "Without X-API-Key: what the agent already spent today."
+          },
+          "spent_month_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent Month Usd",
+            "description": "Without X-API-Key: what the agent already spent this month."
+          },
+          "summary_language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "es",
+              "pt"
+            ],
+            "title": "Summary Language",
+            "description": "Language of approval_message.",
+            "default": "en"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent_id",
+          "amount_usd",
+          "merchant"
+        ],
+        "title": "SpendCheckRequest",
+        "examples": [
+          {
+            "agent_id": "buyer-01",
+            "amount_usd": 120,
+            "category": "ads",
+            "merchant": "ads.example.com",
+            "policy": {
+              "auto_approve_up_to_usd": 100,
+              "monthly_limit_usd": 2000
+            }
+          }
+        ]
+      },
+      "SpendCheckResponse": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "ASK_HUMAN",
+              "BLOCK"
+            ],
+            "title": "Decision"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "merchant_blocked",
+                "category_blocked",
+                "above_hard_limit",
+                "over_daily_limit",
+                "over_monthly_limit",
+                "over_category_limit",
+                "over_team_limit",
+                "above_auto_approve",
+                "merchant_not_allowed",
+                "category_not_allowed",
+                "new_merchant"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "agent_id": {
+            "type": "string",
+            "title": "Agent Id"
+          },
+          "amount_usd": {
+            "type": "number",
+            "title": "Amount Usd"
+          },
+          "merchant": {
+            "type": "string",
+            "title": "Merchant"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "stateful": {
+            "type": "boolean",
+            "title": "Stateful"
+          },
+          "spent_today_usd": {
+            "type": "number",
+            "title": "Spent Today Usd"
+          },
+          "spent_month_usd": {
+            "type": "number",
+            "title": "Spent Month Usd"
+          },
+          "remaining_month_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Month Usd"
+          },
+          "recorded": {
+            "type": "boolean",
+            "title": "Recorded"
+          },
+          "already_recorded": {
+            "type": "boolean",
+            "title": "Already Recorded"
+          },
+          "approval_message": {
+            "type": "string",
+            "title": "Approval Message"
+          },
+          "decision_id": {
+            "type": "string",
+            "title": "Decision Id"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/SpendPolicy"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "reasons",
+          "agent_id",
+          "amount_usd",
+          "merchant",
+          "category",
+          "stateful",
+          "spent_today_usd",
+          "spent_month_usd",
+          "remaining_month_usd",
+          "recorded",
+          "already_recorded",
+          "approval_message",
+          "decision_id",
+          "policy",
+          "billing",
+          "request_id",
+          "checked_at"
+        ],
+        "title": "SpendCheckResponse"
+      },
+      "SpendPolicy": {
+        "properties": {
+          "auto_approve_up_to_usd": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Auto Approve Up To Usd",
+            "description": "Payments up to this amount go through without a person.",
+            "default": 50
+          },
+          "block_above_usd": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Block Above Usd",
+            "description": "Single payments above this amount are blocked.",
+            "default": 1000
+          },
+          "daily_limit_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Limit Usd",
+            "description": "Per agent, per UTC day."
+          },
+          "monthly_limit_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Limit Usd",
+            "description": "Per agent, per UTC calendar month."
+          },
+          "team_monthly_limit_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Monthly Limit Usd",
+            "description": "All agents of your API key together, per month."
+          },
+          "category_monthly_limits_usd": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "maxProperties": 30,
+            "title": "Category Monthly Limits Usd",
+            "description": "Per agent and category, per month."
+          },
+          "allowed_merchants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Allowed Merchants",
+            "description": "Sellers paid without asking. Empty: any."
+          },
+          "blocked_merchants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Blocked Merchants",
+            "description": "Never paid."
+          },
+          "allowed_categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Allowed Categories",
+            "description": "Empty: any."
+          },
+          "blocked_categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Blocked Categories",
+            "description": "Never paid."
+          },
+          "ask_on_new_merchant": {
+            "type": "boolean",
+            "title": "Ask On New Merchant",
+            "description": "Ask a person the first time an agent pays a seller (API key only).",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SpendPolicy"
+      },
+      "SpendSummary": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "total_month_usd": {
+            "type": "number",
+            "title": "Total Month Usd"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentSpend"
+            },
+            "type": "array",
+            "title": "Agents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "total_month_usd",
+          "agents"
+        ],
+        "title": "SpendSummary"
       },
       "TaxIdChecks": {
         "properties": {
