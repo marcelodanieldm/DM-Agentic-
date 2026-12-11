@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     wallet_usdc_base: str = ""
     wallet_usdc_solana: str = ""
     base_rpc_url: str = "https://mainnet.base.org"
+    ethereum_rpc_url: str = "https://ethereum-rpc.publicnode.com"
     solana_rpc_url: str = "https://api.mainnet-beta.solana.com"
     base_usdc_contract: str = "0x833589fCD6eDb6E08f4c7C32D4f71b54bda02913"
     solana_usdc_mint: str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
