@@ -24,7 +24,7 @@ COMMON = {
     "en": {"home": "API services", "plans": "Packages", "how": "How it works", "contact_h": "Let's talk",
            "no_contact": "Write to us through dmglobal.tech."},
     "es": {"home": "Servicios API", "plans": "Paquetes", "how": "Cómo funciona", "contact_h": "Hablemos",
-           "no_contact": "Escribinos desde dmglobal.tech."},
+           "no_contact": "Escríbenos desde dmglobal.tech."},
     "pt": {"home": "Serviços de API", "plans": "Pacotes", "how": "Como funciona", "contact_h": "Vamos conversar",
            "no_contact": "Escreva pelo dmglobal.tech."},
 }
@@ -74,12 +74,12 @@ READY = {
         "lead": "La gente ya le pregunta a ChatGPT, Claude o Perplexity qué comprar y adónde viajar. Revisamos cómo "
                 "ven tu sitio esos agentes, arreglamos lo que los frena y volvemos a medir.",
         "cta": "Pedir el diagnóstico gratis",
-        "fine": "El primer diagnóstico es gratis. Recibís tu puntaje y la lista de arreglos, sin compromiso.",
+        "fine": "El primer diagnóstico es gratis. Recibes tu puntaje y la lista de arreglos, sin compromiso.",
         "what_h": "Qué revisamos y arreglamos",
         "what": [
             ("Agentes de IA permitidos", "Que tu robots.txt deje leer el sitio a asistentes como ChatGPT, Claude y "
              "Perplexity."),
-            ("Un resumen para agentes", "Un archivo llms.txt que dice qué vendés y dónde está cada cosa."),
+            ("Un resumen para agentes", "Un archivo llms.txt que dice qué vendes y dónde está cada cosa."),
             ("Precios que un agente entiende", "Productos, habitaciones y excursiones con precio y moneda en datos "
              "schema.org."),
             ("Una puerta para actuar", "Un servidor MCP o una API para que un agente consulte disponibilidad, no solo "
@@ -101,12 +101,12 @@ READY = {
              "Aviso si algo se rompe después de un cambio en el sitio"]),
         ],
         "how": [
-            ("Diagnóstico gratis", "Nos pasás tu sitio. Lo medimos y te mandamos el puntaje con cada arreglo."),
-            ("Propuesta", "Confirmamos el paquete y el precio fijo. Pagás en línea."),
+            ("Diagnóstico gratis", "Nos compartes tu sitio. Lo medimos y te mandamos el puntaje con cada arreglo."),
+            ("Propuesta", "Confirmamos el paquete y el precio fijo. Pagas en línea."),
             ("Arreglos", "Hacemos los cambios con tu equipo o te los dejamos listos para pegar."),
             ("Segunda medición", "Volvemos a medir para que veas el puntaje nuevo."),
         ],
-        "contact_p": "Contanos tu sitio y qué vendés. Te respondemos en un día hábil.",
+        "contact_p": "Cuéntanos cuál es tu sitio y qué vendes. Te respondemos en un día hábil.",
     },
     "pt": {
         "title": "Negócio pronto para agentes · Seja encontrado e comprado por agentes de IA",
@@ -208,9 +208,9 @@ STAFF = {
         "title": "Empleados digitales de alquiler · Para hoteles, turismo, gastronomía y transporte",
         "tag": "Empleados digitales",
         "eyebrow": "Para hoteles, operadores de turismo, restaurantes y transporte",
-        "h1": "Alquilá un <span class=\"mark\">empleado digital</span> que no duerme.",
+        "h1": "Alquila un <span class=\"mark\">empleado digital</span> que no duerme.",
         "lead": "Cada empleado digital es un conjunto de automatizaciones listas, en WhatsApp y en la gestión "
-                "interna, que hace un trabajo. Sin costo de implementación: pagás por mes y nosotros lo operamos.",
+                "interna, que hace un trabajo. Sin costo de implementación: pagas por mes y nosotros lo operamos.",
         "cta": "Quiero un empleado digital",
         "fine": "Desde 99 USD por mes por empleado, mínimo 3 meses. Los mensajes de WhatsApp de Meta van aparte.",
         "what_h": "El equipo",
@@ -226,7 +226,7 @@ STAFF = {
             "host": ("Anfitrión", "Confirma reservas, registra alergias, premia a los frecuentes y cierra quejas."),
             "kitchen": ("Planificador de cocina", "Proyecta cubiertos, propone menús, ordena el delivery y resume "
                         "ventas."),
-            "dispatch": ("Despachante de traslados", "Asigna el vehículo, avisa al pasajero, ordena rutas y resuelve "
+            "dispatch": ("Coordinador de traslados", "Asigna el vehículo, avisa al pasajero, ordena rutas y resuelve "
                          "demoras."),
             "reputation": ("Gestor de reputación", "Pide reseñas y te deriva las negativas antes de que se "
                            "publiquen."),
@@ -235,17 +235,17 @@ STAFF = {
                      "all": "Todos"},
         "plans": [
             ("Un empleado", "99", "USD / mes", "Mínimo 3 meses.", ["El rol que elijas",
-             "Lo instalamos y lo operamos", "Informe mensual", "Cambiás de rol cuando quieras"]),
+             "Lo instalamos y lo operamos", "Informe mensual", "Cambias de rol cuando quieras"]),
             ("Equipo de tres", "249", "USD / mes", "Mínimo 3 meses.", ["Tres roles", "Los instalamos y los operamos",
-             "Informe mensual y reunión de revisión", "Cambiás de roles cuando quieras"]),
+             "Informe mensual y reunión de revisión", "Cambias de roles cuando quieras"]),
         ],
         "how": [
-            ("Elegís el rol", "Nos contás tu negocio y la tarea que más tiempo te lleva."),
-            ("Conectamos", "Conectamos WhatsApp, tu sistema de reservas o tu planilla. Más o menos una semana."),
+            ("Eliges el rol", "Nos cuentas sobre tu negocio y la tarea que más tiempo te lleva."),
+            ("Conectamos", "Conectamos WhatsApp, tu sistema de reservas o tu hoja de cálculo. Aproximadamente una semana."),
             ("Trabaja", "Tu empleado digital arranca. Le pasa la conversación a una persona cuando hace falta."),
-            ("Revisamos", "Cada mes recibís un informe y podés cambiar de rol."),
+            ("Revisamos", "Cada mes recibes un informe y puedes cambiar de rol."),
         ],
-        "contact_p": "Contanos tu negocio y qué tarea querés cubrir. Te respondemos en un día hábil.",
+        "contact_p": "Cuéntanos sobre tu negocio y qué tarea quieres cubrir. Te respondemos en un día hábil.",
     },
     "pt": {
         "title": "Funcionários digitais de aluguel · Para hotéis, turismo, restaurantes e transporte",

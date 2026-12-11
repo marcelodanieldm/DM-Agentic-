@@ -50,7 +50,7 @@ def test_ac02_no_button_without_valid_url(url: str) -> None:
 async def test_ac03_roles_schema_and_landing(client: httpx.AsyncClient) -> None:
     staff = (await client.get("/staff/es")).text
     for role in ("Recepcionista", "Gerente de ingresos", "Vendedor de excursiones", "Coordinador de salidas",
-                 "Anfitrión", "Planificador de cocina", "Despachante de traslados", "Gestor de reputación"):
+                 "Anfitrión", "Planificador de cocina", "Coordinador de traslados", "Gestor de reputación"):
         assert role in staff
     paths = set((await client.get("/openapi.json")).json()["paths"])
     assert not paths & set(PAGES)

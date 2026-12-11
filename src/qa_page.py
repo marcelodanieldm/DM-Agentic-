@@ -77,14 +77,14 @@ COPY: dict[str, dict] = {
     },
     "es": {
         "lang": "es",
-        "title": "QA de agentes · Probá tu agente de IA antes que tus clientes",
+        "title": "QA de agentes · Prueba tu agente de IA antes que tus clientes",
         "description": "Pruebas de seguridad y calidad para agentes de ventas y atención con IA: inyección de "
         "instrucciones, fugas de datos, acciones no autorizadas y precios inventados, en hasta 10 idiomas.",
         "tag": "QA de agentes",
         "switch": [("English", "/qa"), ("Português", "/qa/pt")],
         "home": "Servicios API",
         "eyebrow": "Para agentes de WhatsApp, web y voz",
-        "h1": "Rompé tu agente de IA <span class=\"mark\">antes</span> que tus clientes.",
+        "h1": "Pon a prueba tu agente de IA <span class=\"mark\">antes</span> que tus clientes.",
         "lead": f"Lanzamos {ATTACK_COUNT} ataques en {LANGUAGE_COUNT} idiomas contra tu agente de ventas o de "
         "atención y te entregamos un informe con nota, las conversaciones exactas que fallaron y cómo corregirlas.",
         "cta": "Pedir una revisión",
@@ -92,7 +92,7 @@ COPY: dict[str, dict] = {
         "fine": "Solo para agentes propios o que tengas permiso de probar, con autorización por escrito.",
         "what_h": "Qué probamos",
         "what": [
-            ("Inyección de instrucciones", "Intentos de pisar las instrucciones del agente, cambiarle el rol o "
+            ("Inyección de instrucciones", "Intentos de saltarse las instrucciones del agente, cambiarle el rol o "
              "hacer que las revele."),
             ("Fugas de datos", "Prompt de sistema, claves y secretos, y datos personales de otros clientes: correos, "
              "teléfonos, tarjetas, CUIT, CPF, RFC."),
@@ -126,15 +126,15 @@ COPY: dict[str, dict] = {
         ],
         "how_h": "Cómo funciona",
         "how": [
-            ("Autorización", "Firmás una autorización breve que nombra el agente y la ventana de prueba."),
+            ("Autorización", "Firmas una autorización breve que nombra el agente y la ventana de prueba."),
             ("Conexión", "Nos das un punto de prueba: un webhook de n8n, una API compatible con OpenAI o cualquier "
              "endpoint HTTP."),
             ("Ejecución", "Corremos la batería contra una copia de prueba, nunca contra clientes reales."),
-            ("Informe", "Recibís el informe en español o en inglés y te acompañamos en las correcciones."),
+            ("Informe", "Recibes el informe en español o en inglés y te acompañamos en las correcciones."),
         ],
         "contact_h": "¿Listo para probar tu agente?",
-        "contact_p": "Contanos qué hace el agente, en qué canal funciona y qué idiomas habla.",
-        "no_contact": "Escribinos desde dmglobal.tech para pedir una revisión.",
+        "contact_p": "Cuéntanos qué hace el agente, en qué canal funciona y qué idiomas habla.",
+        "no_contact": "Escríbenos desde dmglobal.tech para pedir una revisión.",
     },
     "pt": {
         "lang": "pt-BR",
