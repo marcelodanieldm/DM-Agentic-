@@ -14,7 +14,7 @@ const log = (msg) => console.log(`[acp-seller] ${new Date().toISOString()} ${msg
 const accepted = new Map(); // jobId -> {offering, requirement}
 
 const seller = await AcpAgent.create({
-  provider: await PrivyAlchemyEvmProviderAdapter.create({
+  evmProvider: await PrivyAlchemyEvmProviderAdapter.create({
     walletAddress: config.walletAddress,
     walletId: config.walletId,
     signerPrivateKey: config.signerPrivateKey,
