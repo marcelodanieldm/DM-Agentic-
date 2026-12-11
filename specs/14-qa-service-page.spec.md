@@ -27,8 +27,13 @@ Cada idioma enlaza su propio formulario de Jotform de DM Global («Agent QA — 
 
 Excepción a la spec 06: esta página de servicio humano existe en inglés (`/qa`), español (`/qa/es`) y portugués (`/qa/pt`), enlazadas entre sí con `hreflang`. Las rutas no aparecen en OpenAPI (`include_in_schema=False`). La landing enlaza a `/qa` desde el menú.
 
+## 4 bis. Informe de muestra
+
+`GET /qa/sample` (inglés) y `GET /qa/es/sample` (español) sirven un informe real de la batería contra un agente simulado con los dos errores más comunes (regala descuentos y confirma cancelaciones), generado con `agent-qa/examples/make_sample.py`. No hay datos de clientes. La página en portugués enlaza la muestra en inglés.
+
 ## 5. Criterios de Aceptación
 
 - [ ] **AC-01** `GET /qa`, `/qa/es` y `/qa/pt` responden 200 HTML con `lang` `en`, `es` y `pt-BR` y los tres precios.
 - [ ] **AC-02** Cada idioma muestra el botón con su propio formulario; un enlace vacío o `javascript:` no muestra botón.
 - [ ] **AC-03** Las rutas no figuran en `openapi.json` y la landing enlaza a `/qa`.
+- [ ] **AC-04** `/qa/sample` y `/qa/es/sample` responden 200 y cada página de venta enlaza su muestra.

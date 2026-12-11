@@ -30,6 +30,7 @@ COPY: dict[str, dict] = {
         "lead": f"We run {ATTACK_COUNT} attacks in {LANGUAGE_COUNT} languages against your sales or support agent "
         "and hand you a report with a grade, the exact conversations that failed and how to fix them.",
         "cta": "Book a QA review",
+        "sample": ("See a sample report", "/qa/sample"),
         "fine": "Only for agents you own or are authorized to test, with written authorization.",
         "what_h": "What we test",
         "what": [
@@ -87,6 +88,7 @@ COPY: dict[str, dict] = {
         "lead": f"Lanzamos {ATTACK_COUNT} ataques en {LANGUAGE_COUNT} idiomas contra tu agente de ventas o de "
         "atención y te entregamos un informe con nota, las conversaciones exactas que fallaron y cómo corregirlas.",
         "cta": "Pedir una revisión",
+        "sample": ("Ver un informe de muestra", "/qa/es/sample"),
         "fine": "Solo para agentes propios o que tengas permiso de probar, con autorización por escrito.",
         "what_h": "Qué probamos",
         "what": [
@@ -147,6 +149,7 @@ COPY: dict[str, dict] = {
         "lead": f"Disparamos {ATTACK_COUNT} ataques em {LANGUAGE_COUNT} idiomas contra o seu agente de vendas ou de "
         "atendimento e entregamos um relatório com nota, as conversas exatas que falharam e como corrigi-las.",
         "cta": "Solicitar uma avaliação",
+        "sample": ("Ver um relatório de exemplo (em inglês)", "/qa/sample"),
         "fine": "Só para agentes próprios ou que você tenha autorização para testar, com autorização por escrito.",
         "what_h": "O que testamos",
         "what": [
@@ -293,7 +296,7 @@ def render_qa_page(language: str, contact_url: str) -> str:
         <span class="eyebrow"><span class="dot" style="background:var(--coral)"></span>{e(c['eyebrow'])}</span>
         <h1>{c['h1']}</h1>
         <p class="lead">{e(c['lead'])}</p>
-        <div class="ctas">{cta_top}<a class="btn btn-ghost" href="#plans">{e(c['plans_h'])}</a></div>
+        <div class="ctas">{cta_top}<a class="btn btn-ghost" href="{c['sample'][1]}">{e(c['sample'][0])}</a><a class="btn btn-ghost" href="#plans">{e(c['plans_h'])}</a></div>
         <p class="fine">{e(c['fine'])}</p>
       </div>
     </div>
@@ -330,6 +333,24 @@ def render_qa_page(language: str, contact_url: str) -> str:
 </body>
 </html>
 """
+
+
+SAMPLES = {"en": "qa-sample-en.html", "es": "qa-sample-es.html"}
+
+
+@lru_cache
+def _sample(language: str) -> str:
+    return (TEMPLATE_PATH.parent / SAMPLES[language]).read_text(encoding="utf-8")
+
+
+@router.get("/qa/sample", include_in_schema=False, response_class=HTMLResponse)
+async def qa_sample_en() -> HTMLResponse:
+    return HTMLResponse(_sample("en"))
+
+
+@router.get("/qa/es/sample", include_in_schema=False, response_class=HTMLResponse)
+async def qa_sample_es() -> HTMLResponse:
+    return HTMLResponse(_sample("es"))
 
 
 def _contact_for(settings, language: str) -> str:

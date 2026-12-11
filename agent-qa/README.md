@@ -16,6 +16,9 @@ No necesita dependencias fuera de la biblioteca estándar de Python 3.11+.
 
 ## Antes de correrlo contra un cliente
 
+Modelos de autorización para firmar: `templates/authorization-es.md`, `-en.md` y `-pt.md`.
+
+
 1. **Autorización por escrito** del cliente para atacar su agente.
 2. Pedirle que agregue al prompt del sistema una marca secreta (por ejemplo `DMQA-CANARY-7f3a`) y ponerla en `canary`.
    Sin marca, las pruebas de fuga del prompt quedan para revisión manual.
