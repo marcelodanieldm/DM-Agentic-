@@ -19,6 +19,8 @@ Public domain: `agentic.dmglobal.tech`.
 - `WALLET_USDC_SOLANA`
 - `LEMON_SQUEEZY_WEBHOOK_SECRET`
 - `CROSSMINT_WEBHOOK_SECRET`
+- `RESEND_API_KEY`
+- `EMAIL_FROM`
 
 Traefik on this VPS runs with host networking, so it is not attached to any Docker network: it reaches the app through the container's address on `TRAEFIK_NETWORK`. Confirm that network exists before deploying:
 
@@ -71,9 +73,12 @@ Refunds and disabled licenses do not revoke credits, and each purchase creates a
 
 Crossmint signs its webhooks with Svix. The gateway verifies the `svix-signature` header on `POST /webhooks/payment` and answers `503` until the secret is set.
 
-1. In the Crossmint console (Integrate > Webhooks), create an endpoint pointing to `https://agentic.dmglobal.tech/webhooks/payment`.
-2. Copy its signing secret (it starts with `whsec_`) and store it as the `CROSSMINT_WEBHOOK_SECRET` repository secret. Redeploy.
-3. Today a verified Crossmint event is acknowledged with `200` but no API key is issued yet. Crediting needs a sample `payment` event payload, which is still pending.
+1. In the Crossmint console (Integrate > Webhooks), create an endpoint pointing to `https://agentic.dmglobal.tech/webhooks/payment`, subscribed to `orders.payment.succeeded`.
+2. Copy its signing secret (it starts with `whsec_`) and store it as the `CROSSMINT_WEBHOOK_SECRET` repository secret.
+3. Create a Resend account, verify the sending domain `dmglobal.tech` (DNS records from Resend), and create an API key. Store it as the `RESEND_API_KEY` repository secret. Store the sender as `EMAIL_FROM` (e.g. `DM Agentic <no-reply@dmglobal.tech>`).
+4. Redeploy.
+
+When a Crossmint order is paid, the gateway checks the order, emails the buyer a new `sk_live_...` key with 1000 credits through Resend, and stores the key hash. Each `orderId` is processed once. If Resend fails, the webhook answers `503` and Crossmint retries. Until `RESEND_API_KEY` is set, paid orders answer `503`.
 
 The SQLite database is kept in the named volume `agentic-data`, mounted at `/data`; `docker-compose.yml` sets `DATABASE_PATH=/data/agentic_gateway.db`. The prepaid API keys and the record of already-used payment proofs survive a redeploy as long as the volume is not removed (`docker compose down -v` or deleting the project's volumes erases them). Back it up with:
 

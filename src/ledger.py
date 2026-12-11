@@ -39,6 +39,13 @@ _SCHEMA = (
     ON cobros(tx_ref)
     WHERE tx_ref IS NOT NULL AND tx_ref != ''
     """,
+    """
+    CREATE TABLE IF NOT EXISTS fiat_orders (
+        order_id TEXT PRIMARY KEY,
+        key_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )
+    """,
 )
 
 _KEY_PREFIX_LENGTH = 8
@@ -143,3 +150,31 @@ class Ledger:
                 (hash_api_key(api_key), api_key[:_KEY_PREFIX_LENGTH], client, credits, provider, now, now),
             )
             return cursor.rowcount == 1
+
+    def fiat_order_exists(self, order_id: str) -> bool:
+        with self._connection() as db:
+            row = db.execute("SELECT 1 FROM fiat_orders WHERE order_id = ?", (order_id,)).fetchone()
+        return row is not None
+
+    def register_fiat_order(self, *, order_id: str, api_key: str, client: str, credits: int, provider: str) -> bool:
+        """Da de alta la clave de un pedido pagado y marca el pedido como atendido, en una sola transacción.
+
+        False si el pedido ya estaba registrado; en ese caso no se crea ni se cambia nada.
+        """
+        now = _now()
+        key_hash = hash_api_key(api_key)
+        try:
+            with self._connection() as db:
+                db.execute(
+                    "INSERT INTO fiat_orders (order_id, key_hash, created_at) VALUES (?, ?, ?)",
+                    (order_id, key_hash, now),
+                )
+                db.execute(
+                    "INSERT OR IGNORE INTO api_keys "
+                    "(key_hash, key_prefix, cliente, creditos, provider, created_at, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (key_hash, api_key[:_KEY_PREFIX_LENGTH], client, credits, provider, now, now),
+                )
+        except sqlite3.IntegrityError:
+            return False
+        return True

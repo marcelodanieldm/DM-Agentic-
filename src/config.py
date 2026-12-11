@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     binance_spot_base_url: str = "https://data-api.binance.vision"
     lemon_squeezy_webhook_secret: SecretStr = SecretStr("")
     crossmint_webhook_secret: SecretStr = SecretStr("")
+    resend_api_key: SecretStr = SecretStr("")
+    email_from: str = "DM Agentic <no-reply@dmglobal.tech>"
 
 
 @lru_cache
