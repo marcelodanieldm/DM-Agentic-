@@ -4,6 +4,7 @@ import { base } from "@account-kit/infra";
 
 import { reviewDeliverable } from "./evaluator.mjs";
 import { fulfil, readConfig, resolveRequirement } from "./offerings.mjs";
+import { applyBudget, budgetPlan } from "./subscriptions.mjs";
 
 const { config, missing } = readConfig(process.env);
 if (missing) {
@@ -34,8 +35,15 @@ seller.on("entry", async (session, entry) => {
         return;
       }
       accepted.set(key, resolved);
-      await session.setBudget(AssetToken.usdc(resolved.offering.priceUsdc, session.chainId));
-      log(`job ${key} ${resolved.name}: presupuesto ${resolved.offering.priceUsdc} USDC`);
+      const job = session.job;
+      const plan = await budgetPlan({
+        entryPackageId: entry.packageId,
+        clientSubscription: job?.clientSubscription,
+        isActive: (packageId) =>
+          seller.isSubscriptionActive(session.chainId, job.clientAddress, config.walletAddress, packageId),
+      });
+      const budget = await applyBudget(session, plan, resolved.offering, AssetToken);
+      log(`job ${key} ${resolved.name}: presupuesto ${budget}`);
       return;
     }
     if (entry.kind === "system" && entry.event.type === "job.funded") {

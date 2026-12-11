@@ -4,18 +4,20 @@
 
 | Campo | Valor |
 |---|---|
-| Alcance | `GET /ready`, `/ready/es`, `/ready/pt`, `/staff`, `/staff/es`, `/staff/pt` (HTML, fuera de OpenAPI) |
-| Versión | 1.0.0 |
+| Alcance | `GET /ready`, `/staff` y `/kya`, cada una con `/es` y `/pt` (HTML, fuera de OpenAPI) |
+| Versión | 1.1.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | Specs 06 (excepción de páginas de servicio humano), 14 (estilo de /qa), 16 (chequeo) |
 | Versión del servicio | Sin cambio de contrato de API |
 
-**Objetivo.** Vender los puestos 7, 8 y 9 del ranking en inglés, español y portugués, con precios fijos y un formulario de contacto por idioma.
+**Objetivo.** Vender los puestos 7, 8, 9 y 12 del ranking en inglés, español y portugués, con precios fijos y un formulario de contacto por idioma.
 
 ## 2. Ofertas y precios
 
 - `/ready` (puestos 7 y 9): diagnóstico gratis; Tienda online 450 USD; Negocio de turismo 700 USD; Documentación de software 900 USD; Seguimiento 29 USD por mes.
 - `/staff` (puesto 8): ocho roles armados con los 45 flujos de turismo (recepcionista 2, 4, 5, 8; gerente de ingresos 3, 6, 7, 9; vendedor de excursiones 11, 13, 15, 17, 18; coordinador de salidas 12, 16, 19, 20; anfitrión 23, 26, 28, 30, 31; planificador de cocina 22, 27, 29, 33, 35; despachante de traslados 36, 38, 40, 41, 42, 44; gestor de reputación 10, 14, 24, 39). Un empleado 99 USD por mes; equipo de tres 249 USD por mes; mínimo 3 meses; sin implementación; mensajes de Meta aparte.
+
+- `/kya` (puesto 12, spec 18): pago por consulta 0,08 USD; Plan comercio 49 USD por mes (hasta 1.000 consultas y vigilancia de hasta 10 agentes); Integración 450 USD.
 
 ## 3. Contacto
 

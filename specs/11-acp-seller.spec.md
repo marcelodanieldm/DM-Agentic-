@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `acp_seller` (servicio Node aparte) + autorización interna en el Core Gateway |
-| Versión | 1.1.0 |
+| Versión | 1.2.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | Specs 00 (1.8.0), 01 y 10 |
 | Archivos | `acp-seller/` (Node 20+, `@virtuals-protocol/acp-node-v2`), `src/gateway.py`, `src/config.py`, `docker-compose.yml`, `.github/workflows/deploy.yml` |
@@ -92,3 +92,13 @@ Si falta la dirección, el `walletId` o la clave, el servicio registra el motivo
 - [ ] **AC-06** El servicio termina con un mensaje claro si falta configuración.
 - [ ] **AC-07** `reviewDeliverable` aplica cada regla de la sección 3b y devuelve el código esperado; una entrega correcta da `complete`.
 - [ ] **AC-08** `deliverable_check` valida sus requisitos (exactamente `requirement` y `deliverable`, este último texto) y entrega el JSON de la revisión.
+
+## 7. Suscripciones (1.2.0)
+
+Virtuals permite asociar paquetes de suscripción (`packageId`, precio, duración) a cada oferta. Al recibir el requisito:
+
+- Si el mensaje o el trabajo traen un `packageId` y el comprador ya tiene esa suscripción activa (`isSubscriptionActive`), el presupuesto es 0.
+- Si trae un `packageId` que coincide con `job.clientSubscription` y no está activa, el trabajo la compra: `setBudgetWithSubscription(precio del paquete, duración, packageId)`.
+- Sin paquete, o si la vía de suscripción falla, se usa el precio normal de la oferta.
+
+Las entregas no cambian. Pruebas: `test/subscriptions.test.mjs`.
