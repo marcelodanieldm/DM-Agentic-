@@ -62,7 +62,7 @@ curl -s -X POST https://agentic.dmglobal.tech/mcp -H 'Content-Type: application/
 
 Browsers that open `https://agentic.dmglobal.tech/` get the sales page (`specs/07-landing-and-checkout.spec.md`); agents and `curl` keep getting the JSON status. Set two repository **variables** (Settings > Secrets and variables > Actions > Variables), not secrets:
 
-- `CREDITS_CHECKOUT_URL`: the Lemon Squeezy (or Crossmint) checkout link of the 1000-credit product. It must start with `https://`. The page's buy buttons and the `checkout_url` field of every `402` use it. Without it, the buttons point to dmglobal.tech and `checkout_url` is `null`.
+- `CREDITS_CHECKOUT_URL`: the Crossmint checkout link of the 1000-credit product (Crossmint is the card payment provider; the key is emailed through Resend). It must start with `https://`. The page's buy buttons and the `checkout_url` field of every `402` use it. Without it, the buttons point to dmglobal.tech and `checkout_url` is `null`.
 - `CREDITS_PACK_PRICE_USD`: the price shown on the page, e.g. `29`. Empty or `0` hides it. Keep it equal to the real checkout price.
 
 ## Selling prepaid credits with Lemon Squeezy

@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from src.gateway import PRICING
 from tests.conftest import make_client
 
-CHECKOUT = "https://dmglobal.lemonsqueezy.com/buy/credits-1000"
+CHECKOUT = "https://www.crossmint.com/checkout/dm-agentic-credits-1000"
 HTML = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
 SPANISH_CHARS = re.compile(r"[áéíóúñÁÉÍÓÚÑ¿¡]")
 
