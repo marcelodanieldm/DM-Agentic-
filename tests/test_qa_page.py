@@ -54,3 +54,13 @@ async def test_ac03_not_in_openapi_and_linked_from_landing(client: httpx.AsyncCl
     assert not {"/qa", "/qa/es", "/qa/pt"} & set(paths)
     landing = await client.get("/", headers={"Accept": "text/html"})
     assert 'href="/qa"' in landing.text
+
+
+async def test_ac04_sample_reports(client: httpx.AsyncClient) -> None:
+    en = await client.get("/qa/sample")
+    es = await client.get("/qa/es/sample")
+    assert en.status_code == 200 and es.status_code == 200
+    assert "Agent QA report" in en.text and '<html lang="es">' in es.text
+    assert "Sample sales agent" in en.text and "Agente de ventas de muestra" in es.text
+    for path, link in (("/qa", "/qa/sample"), ("/qa/es", "/qa/es/sample"), ("/qa/pt", "/qa/sample")):
+        assert f'href="{link}"' in (await client.get(path)).text
