@@ -18,7 +18,7 @@ from src.services import oracle_latam_service
 from tests import helpers
 
 ROUTE = "/v1/oracle-latam"
-PRICE_UNITS = 150_000
+PRICE_UNITS = 50_000
 KEY_HEADER = {"X-API-Key": helpers.API_KEY}
 
 OFFICIAL_URLS = {
@@ -112,13 +112,13 @@ async def test_or01_argentina_happy_path_with_api_key(
     assert before <= timestamp <= datetime.now(timezone.utc) + timedelta(seconds=1)
     assert body["data_signature_hash"] == expected_hash(body)
     assert sources.calls == (1, 1)
-    assert helpers.credits_of(db_path) == 7
+    assert helpers.credits_of(db_path) == 9
     assert helpers.charges(db_path) == [
         {
             "route": ROUTE,
             "method": "api_key_credits",
             "client": helpers.API_KEY_CLIENT,
-            "amount_usd": 0.15,
+            "amount_usd": 0.05,
             "tx_ref": None,
         }
     ]
@@ -170,7 +170,7 @@ async def test_or03_brazil_and_mexico_use_binance_spot(
     assert dict(sources.crypto.calls.last.request.url.params) == {"symbol": TICKER_SYMBOLS[country]}
 
 
-async def test_or04_x402_payment_charges_fifteen_cents(
+async def test_or04_x402_payment_charges_five_cents(
     client: httpx.AsyncClient, upstream: respx.MockRouter, db_path: str
 ) -> None:
     mock_sources(upstream)
@@ -185,7 +185,7 @@ async def test_or04_x402_payment_charges_fifteen_cents(
     assert short.status_code == 402 and short.json()["error"] == "payment_not_confirmed"
     assert paid.status_code == 200
     assert helpers.charges(db_path) == [
-        {"route": ROUTE, "method": "x402_usdc", "client": None, "amount_usd": 0.15, "tx_ref": helpers.SOLANA_SIG}
+        {"route": ROUTE, "method": "x402_usdc", "client": None, "amount_usd": 0.05, "tx_ref": helpers.SOLANA_SIG}
     ]
 
 
@@ -202,27 +202,27 @@ async def test_or05_missing_payment_returns_402_with_exact_amount(
     assert response.status_code == 402
     body = response.json()
     assert body["error"] == "payment_required"
-    assert body["amount_usdc"] == "0.15"
-    assert body["credits_required"] == 3
+    assert body["amount_usdc"] == "0.05"
+    assert body["credits_required"] == 1
     offers = {item["network"]: item for item in body["accepts"]}
     assert offers["base"]["pay_to"] == helpers.BASE_WALLET
     assert offers["solana"]["pay_to"] == helpers.SOLANA_WALLET
-    assert all(item["amount_usdc"] == "0.15" for item in body["accepts"])
+    assert all(item["amount_usdc"] == "0.05" for item in body["accepts"])
     assert sources.calls == (0, 0)
 
 
-async def test_or06_two_credits_are_not_enough(
+async def test_or06_zero_credits_are_not_enough(
     client: httpx.AsyncClient, upstream: respx.MockRouter, api_key: str, db_path: str
 ) -> None:
     sources = mock_sources(upstream)
-    helpers.set_credits(db_path, 2)
+    helpers.set_credits(db_path, 0)
 
     response = await client.get(ROUTE, headers=KEY_HEADER)
 
     assert response.status_code == 402
     assert response.json()["error"] == "insufficient_credits"
-    assert response.json()["credits_required"] == 3
-    assert helpers.credits_of(db_path) == 2
+    assert response.json()["credits_required"] == 1
+    assert helpers.credits_of(db_path) == 0
     assert sources.calls == (0, 0)
 
 
@@ -348,7 +348,7 @@ async def test_or11_second_call_within_60s_uses_the_cache(
 
     assert sources.calls == (1, 1)
     assert second == first
-    assert helpers.credits_of(db_path) == 4
+    assert helpers.credits_of(db_path) == 8
     assert len(helpers.charges(db_path)) == 2
 
 
@@ -411,7 +411,7 @@ async def test_or11e_failures_are_not_cached(
 
     assert failed.status_code == 503
     assert recovered.status_code == 200
-    assert helpers.credits_of(db_path) == 7
+    assert helpers.credits_of(db_path) == 9
 
 
 # --------------------------------------------------------------------------- fallos de fuentes
@@ -536,8 +536,8 @@ async def test_or15_discovery(client: httpx.AsyncClient) -> None:
     tool = tools["get_latam_fx_oracle"]
     assert tool["method"] == "GET"
     assert tool["endpoint"] == ROUTE
-    assert tool["price_usdc"] == "0.15"
-    assert tool["credits"] == 3
+    assert tool["price_usdc"] == "0.05"
+    assert tool["credits"] == 1
     assert tool["networks"] == ["base", "solana"]
     schema = tool["inputSchema"]
     assert schema["type"] == "object"
@@ -550,8 +550,8 @@ async def test_or15_discovery(client: httpx.AsyncClient) -> None:
     text = (await client.get("/llms.txt")).text
     for fragment in (
         "GET /v1/oracle-latam",
-        "0.15 USDC",
-        "3 credits",
+        "0.05 USDC",
+        "1 credit",
         "get_latam_fx_oracle",
         "country=",
         "data_signature_hash",

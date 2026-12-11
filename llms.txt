@@ -15,9 +15,12 @@ BASE_URL is the origin that serves this file.
 
 - POST /v1/pre-trade — Pre-trade token risk scanner. Price: 0.10 USDC per call (base or solana) or 2 credits. MCP tool: `scan_pre_trade_risk`. Scans a token with GoPlus Security and returns a `SAFE`, `CAUTION` or `REJECT` verdict with the risk flags found.
 - POST /v1/audit-llm — Hallucination and guardrail auditor. Price: 0.03 USDC per call (base or solana) or 1 credit. MCP tool: `audit_llm_response`. Tells whether an agent's answer is supported by its source context and free of sensitive data.
-- GET /v1/oracle-latam — FX oracle for Argentina, Brazil and Mexico. Price: 0.15 USDC per call (base or solana) or 3 credits. MCP tool: `get_latam_fx_oracle`. Returns the official rate, the crypto rate, the spread and an arbitrage signal.
+- GET /v1/oracle-latam — FX oracle for Argentina, Brazil and Mexico. Price: 0.05 USDC per call (base or solana) or 1 credit. MCP tool: `get_latam_fx_oracle`. Returns the official rate, the crypto rate, the spread and an arbitrage signal.
 - POST /v1/tourism/china-adapt — Travel listing adapted for the Chinese market. Price: 0.20 USDC per call (base or solana) or 4 credits. MCP tool: `adapt_tourism_for_china`. Generates a Xiaohongshu title and listing in Simplified Chinese and a suggested price in yuan.
 - POST /v1/agent-trust — Agent trust score. Price: 0.05 USDC per call (base or solana) or 1 credit. MCP tool: `check_agent_trust`. Checks an ERC-8004 agent on Ethereum or Base and returns a 0-100 score, a verdict and the failed checks.
+- POST /v1/latam/tax-id — LatAm tax id check. Price: 0.02 USDC per call (base or solana) or 1 credit. MCP tool: `validate_latam_tax_id`. Format and check digit of CUIT/CUIL, CPF, CNPJ, RFC and NIT.
+- GET /v1/latam/business-day — LatAm business days. Price: 0.01 USDC per call (base or solana) or 1 credit. MCP tool: `check_latam_business_day`. National holidays and weekends in AR, BR, MX and CO, and the next business day.
+- POST /v1/latam/counterparty — LatAm counterparty check. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `check_latam_counterparty`. Tax id, business day and dollar rates in one call, with a SHA-256 checksum.
 - POST /v1/travel-bridge — Travel catalog. Price: Free, no payment headers. MCP tool: `search_china_ready_travel`. Returns a fixed catalog of packages with titles in Mandarin, English or Spanish.
 
 ### POST /v1/pre-trade
@@ -147,6 +150,57 @@ curl -X POST "$BASE_URL/v1/agent-trust" \
 
 Errors: 401, 402 and 429 as above; 404 the agent does not exist on that network; 422 invalid input; 503 the RPC node did not respond.
 
+### POST /v1/latam/tax-id
+
+Input (JSON, no extra fields):
+
+- "country": "AR", "BR", "MX" or "CO".
+- "tax_id": the id; dots, dashes, slashes and spaces are ignored. AR: CUIT/CUIL (11 digits). BR: CPF (11 digits) or CNPJ (14 characters, alphanumeric CNPJ included). MX: RFC (12 or 13 characters). CO: NIT with its check digit.
+
+200 output: `country`, `tax_id` (normalized), `id_type` (`CUIT_CUIL`, `CPF`, `CNPJ`, `RFC`, `NIT` or `UNKNOWN`), `entity` (`person`, `company` or null), `valid`, `checks` (`format`, `check_digit`), `reason` (null when valid), `scope_note`, `billing`, `request_id`.
+
+An invalid id is a normal 200 answer with `valid: false` and is charged. The check is mathematical: it does not query AFIP/ARCA, Receita Federal, SAT or DIAN, so a valid id may still not be registered or active.
+
+```
+curl -X POST "$BASE_URL/v1/latam/tax-id" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{"country": "BR", "tax_id": "11.222.333/0001-81"}'
+```
+
+Errors: 401, 402 and 429 as above; 422 invalid input.
+
+### GET /v1/latam/business-day
+
+Query parameters: "country" ("AR" default, "BR", "MX" or "CO") and "date" (YYYY-MM-DD, 2000 to 2100; default today in UTC).
+
+200 output: `country`, `date`, `business_day`, `reason` (`weekend`, `holiday` or null), `holiday_name` (in English), `next_business_day`, `source`, `billing`, `request_id`.
+
+National holidays only; regional and bank-only holidays are not included.
+
+```
+curl "$BASE_URL/v1/latam/business-day?country=MX&date=2026-12-25" -H "X-API-Key: $API_KEY"
+```
+
+Errors: 401, 402 and 429 as above; 422 invalid input.
+
+### POST /v1/latam/counterparty
+
+Input (JSON, no extra fields): "country", "tax_id" and an optional "date" (as above).
+
+200 output: `country`, `verdict` (`OK` or `INVALID_TAX_ID`), `flags` (`non_business_day`, `fx_not_covered` for CO, `fx_unavailable`), `tax_id` (the tax-id result), `business_day` (the business-day result), `fx` (the oracle answer for AR, BR and MX, or null), `data_hash` (SHA-256 of the canonical JSON of the fields above), `billing`, `request_id`, `checked_at`.
+
+If the FX sources do not answer, the call still returns 200 with `fx: null` and the `fx_unavailable` flag.
+
+```
+curl -X POST "$BASE_URL/v1/latam/counterparty" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{"country": "AR", "tax_id": "33-69345023-9", "date": "2026-12-24"}'
+```
+
+Errors: 401, 402 and 429 as above; 422 invalid input.
+
 ### POST /v1/travel-bridge
 
 Input (JSON, no extra fields):
@@ -173,7 +227,7 @@ Errors: 422 invalid input; 429 rate limit.
 - GET /mcp/tools — tool manifest with `inputSchema`, HTTP method, price and networks. With POST the arguments go in the JSON body; with GET, as query parameters.
 - GET /openapi.json — full OpenAPI contract.
 - GET / — service status and price table as JSON. Browsers (`Accept: text/html`) get the sales page.
-- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.9.0"}`.
+- GET /health — public, free liveness check; checks the database and answers `{"status": "ok", "version": "1.10.0"}`.
 - GET /.well-known/agent-registration.json — ERC-8004 agent registration file (identity on Ethereum mainnet, Identity Registry 0x8004A169FB4a3325136EB29fA0ceB6D2e539a432).
 - GET /.well-known/mcp.json — MCP server card: endpoint, payment networks and priced tools.
 - POST /mcp — MCP server (JSON-RPC 2.0, Streamable HTTP, protocol 2025-06-18). Methods: `initialize`, `ping`, `tools/list` and `tools/call`. Each `tools/call` is charged with the same headers as the REST route (`X-API-Key` or `X-Payment-Tx`); without credentials it answers `isError` with `http_status: 402`. The body can be up to 262144 bytes; JSON-RPC batches are not accepted.

@@ -5,3 +5,4 @@ pydantic-settings
 httpx
 web3==8.0.0
 solana==0.42.0
+holidays==0.110

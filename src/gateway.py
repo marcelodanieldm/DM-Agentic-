@@ -48,7 +48,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.9.0"
+SERVICE_VERSION = "1.10.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
@@ -75,9 +75,12 @@ class RoutePrice:
 PRICING: dict[str, RoutePrice] = {
     "/v1/pre-trade": RoutePrice(usdc=Decimal("0.10"), credits=2),
     "/v1/audit-llm": RoutePrice(usdc=Decimal("0.03"), credits=1),
-    "/v1/oracle-latam": RoutePrice(usdc=Decimal("0.15"), credits=3),
+    "/v1/oracle-latam": RoutePrice(usdc=Decimal("0.05"), credits=1),
     "/v1/tourism/china-adapt": RoutePrice(usdc=Decimal("0.20"), credits=4),
     "/v1/agent-trust": RoutePrice(usdc=Decimal("0.05"), credits=1),
+    "/v1/latam/tax-id": RoutePrice(usdc=Decimal("0.02"), credits=1),
+    "/v1/latam/business-day": RoutePrice(usdc=Decimal("0.01"), credits=1),
+    "/v1/latam/counterparty": RoutePrice(usdc=Decimal("0.08"), credits=2),
     "/v1/travel-bridge": RoutePrice(usdc=Decimal("0"), credits=0),
 }
 
@@ -524,7 +527,7 @@ def _configure_logging() -> None:
 
 def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClient | None = None) -> FastAPI:
     from src import identity, mcp_server, webhooks
-    from src.modules import agent_trust, audit_llm, oracle_latam, pre_trade, tourism, travel_bridge
+    from src.modules import agent_trust, audit_llm, latam_verification, oracle_latam, pre_trade, tourism, travel_bridge
     from src.services.safe_fetch import system_resolver
     from src.services.oracle_latam_service import QuoteCache
 
@@ -568,6 +571,6 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     app.include_router(mcp_server.router)
     app.include_router(identity.router)
     app.include_router(webhooks.router)
-    for module in (pre_trade, audit_llm, oracle_latam, tourism, agent_trust, travel_bridge):
+    for module in (pre_trade, audit_llm, oracle_latam, tourism, agent_trust, latam_verification, travel_bridge):
         app.include_router(module.router)
     return app
