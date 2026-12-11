@@ -62,6 +62,8 @@ curl -s -X POST https://agentic.dmglobal.tech/mcp -H 'Content-Type: application/
 
 The gateway serves its ERC-8004 registration file at `https://agentic.dmglobal.tech/.well-known/agent-registration.json` (`specs/09-erc8004-identity.spec.md`). To register the agent (on Ethereum mainnet, `ERC8004_CHAIN_ID=1`; the registry has the same address on Base), the owner calls `register(string agentURI)` on the Identity Registry `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432` from the project wallet, with that URL as `agentURI`. Then store the minted `agentId` as the repository variable `ERC8004_AGENT_ID` and redeploy, so the file lists the on-chain registration.
 
+Registered on 2026-12-11: agentId **56903** on Ethereum mainnet (`eip155:1:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432`), owner `0xB3C8C4277B49b735549fA188fFAc043e0A95477A`, transaction `0x29bffbead6bba979ff5e7d791c8c629dc3f1e0bb249d926ba48b67aa05f5876b`. Repository variables: `ERC8004_AGENT_ID=56903`, `ERC8004_CHAIN_ID=1`.
+
 ## MCP registry
 
 `server.json` describes the remote MCP server for the official registry (`registry.modelcontextprotocol.io`) as `io.github.marcelodanieldm/dm-agentic-hub`. The workflow `.github/workflows/publish-mcp.yml` publishes it with GitHub OIDC (no secret) whenever `server.json` changes on `main`. Bump `version` in `server.json` to publish an update. Directories such as PulseMCP read from the official registry.
