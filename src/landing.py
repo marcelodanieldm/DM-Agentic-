@@ -48,19 +48,19 @@ SERVICE_COPY: dict[str, tuple[str, str, str]] = {
         "var(--blue)",
     ),
     "/v1/latam/tax-id": (
-        "LatAm tax id check",
-        "CUIT/CUIL, CPF, CNPJ (alphanumeric too), RFC and NIT: format and check digit before your agent "
-        "invoices or pays.",
+        "Tax id check: LatAm, China, India",
+        "CUIT/CUIL, CPF, CNPJ, RFC, NIT, China's USCC and India's GSTIN and PAN: format and check digit "
+        "before your agent invoices or pays.",
         "var(--green)",
     ),
     "/v1/latam/business-day": (
-        "LatAm business days",
-        "Is it a business day in Argentina, Brazil, Mexico or Colombia? National holidays, weekends and the "
-        "next business day.",
+        "Business days: LatAm, China, India",
+        "Is it a business day in Argentina, Brazil, Mexico, Colombia, China or India? National holidays, "
+        "China's make-up workdays and the next business day.",
         "var(--yellow)",
     ),
     "/v1/latam/counterparty": (
-        "LatAm counterparty check",
+        "Counterparty check",
         "Tax id, business day and dollar rates in one call, with a checksum you can keep for your records.",
         "var(--coral)",
     ),

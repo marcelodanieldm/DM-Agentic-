@@ -126,8 +126,9 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         name="validate_latam_tax_id",
         description=(
-            "Validates the format and check digit of a LatAm tax id: Argentine CUIT/CUIL, Brazilian CPF or CNPJ "
-            "(including alphanumeric CNPJ), Mexican RFC or Colombian NIT. Does not query the tax authority."
+            "Validates the format and check digit of a tax id from LatAm, China or India: Argentine CUIT/CUIL, "
+            "Brazilian CPF or CNPJ (including alphanumeric CNPJ), Mexican RFC, Colombian NIT, Chinese Unified Social "
+            "Credit Code, Indian GSTIN or PAN. Does not query the tax authority."
         ),
         endpoint="/v1/latam/tax-id",
         request_model=TaxIdRequest,
@@ -135,8 +136,8 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         name="check_latam_business_day",
         description=(
-            "Says whether a date is a business day in Argentina, Brazil, Mexico or Colombia (national holidays and "
-            "weekends) and returns the next business day."
+            "Says whether a date is a business day in Argentina, Brazil, Mexico, Colombia, China or India (national "
+            "holidays, weekends and China's make-up working days) and returns the next business day."
         ),
         endpoint="/v1/latam/business-day",
         request_model=BusinessDayQuery,
@@ -145,7 +146,8 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         name="check_latam_counterparty",
         description=(
-            "One call before paying or invoicing in LatAm: validates the counterparty's tax id, checks the business "
+            "One call before paying or invoicing in LatAm, China or India: validates the counterparty's tax id, checks "
+            "the business "
             "day and adds the official and crypto dollar rates (AR, BR, MX), with a checksum of the result."
         ),
         endpoint="/v1/latam/counterparty",

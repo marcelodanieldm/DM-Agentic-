@@ -10,8 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from src.schemas.gateway import BillingInfo
 from src.schemas.oracle_latam import OracleLatamResponse
 
-VerifyCountry = Literal["AR", "BR", "MX", "CO"]
-IdType = Literal["CUIT_CUIL", "CPF", "CNPJ", "RFC", "NIT", "UNKNOWN"]
+VerifyCountry = Literal["AR", "BR", "MX", "CO", "CN", "IN"]
+IdType = Literal["CUIT_CUIL", "CPF", "CNPJ", "RFC", "NIT", "USCC", "GSTIN", "PAN", "UNKNOWN"]
 Entity = Literal["person", "company"]
 TaxIdReason = Literal["bad_length", "bad_characters", "bad_prefix", "bad_date", "repeated_digits", "check_digit_mismatch"]
 
@@ -22,15 +22,16 @@ class TaxIdRequest(BaseModel):
         json_schema_extra={"examples": [{"country": "AR", "tax_id": "33-69345023-9"}]},
     )
 
-    country: VerifyCountry = Field(description="Country: 'AR', 'BR', 'MX' or 'CO'.")
+    country: VerifyCountry = Field(description="Country: 'AR', 'BR', 'MX', 'CO', 'CN' (China) or 'IN' (India).")
     tax_id: str = Field(min_length=1, max_length=32,
-                        description="CUIT/CUIL (AR), CPF or CNPJ (BR), RFC (MX) or NIT with check digit (CO). "
+                        description="CUIT/CUIL (AR), CPF or CNPJ (BR), RFC (MX), NIT with check digit (CO), Unified Social Credit "
+                                    "Code (CN), or GSTIN or PAN (IN). "
                                     "Dots, dashes, slashes and spaces are ignored.")
 
 
 class TaxIdChecks(BaseModel):
     format: bool
-    check_digit: bool
+    check_digit: bool | None = Field(description="null when the id type has no check digit (Indian PAN).")
 
 
 class TaxIdResult(BaseModel):
@@ -61,7 +62,7 @@ class BusinessDayQuery(BaseModel):
         json_schema_extra={"examples": [{"country": "AR", "date": "2026-12-24"}]},
     )
 
-    country: VerifyCountry = Field(default="AR", description="Country: 'AR', 'BR', 'MX' or 'CO'.")
+    country: VerifyCountry = Field(default="AR", description="Country: 'AR', 'BR', 'MX', 'CO', 'CN' (China) or 'IN' (India).")
     date: dt.date | None = Field(default=None, description="Date as YYYY-MM-DD (2000 to 2100). Default: today in UTC.")
 
     _year = field_validator("date")(_check_year)
@@ -88,7 +89,7 @@ class CounterpartyRequest(BaseModel):
         json_schema_extra={"examples": [{"country": "BR", "tax_id": "11.222.333/0001-81", "date": "2026-12-24"}]},
     )
 
-    country: VerifyCountry = Field(description="Country: 'AR', 'BR', 'MX' or 'CO'.")
+    country: VerifyCountry = Field(description="Country: 'AR', 'BR', 'MX', 'CO', 'CN' (China) or 'IN' (India).")
     tax_id: str = Field(min_length=1, max_length=32, description="The counterparty's tax id (see /v1/latam/tax-id).")
     date: dt.date | None = Field(default=None, description="Operation date as YYYY-MM-DD. Default: today in UTC.")
 

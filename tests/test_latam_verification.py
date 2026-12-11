@@ -147,7 +147,7 @@ async def test_counterparty_oracle_down_is_still_200(
 
 @pytest.mark.parametrize(
     "payload",
-    [{"country": "PE", "tax_id": "20100047218"}, {"country": "AR", "tax_id": "1", "extra": 1}, {"country": "AR", "tax_id": ""}],
+    [{"country": "PE", "tax_id": "20100047218"}, {"country": "JP", "tax_id": "1"}, {"country": "AR", "tax_id": "1", "extra": 1}, {"country": "AR", "tax_id": ""}],
 )
 async def test_ac06_bad_body_is_422_without_charge(
     client: httpx.AsyncClient, api_key: str, db_path: str, payload: dict
@@ -180,3 +180,58 @@ async def test_ac05_prices_in_402_and_manifest(client: httpx.AsyncClient, route:
 
     text = (await client.get("/llms.txt")).text
     assert route in text and tool["name"] in text
+
+
+# --------------------------------------------------------------------------- AC-07 / AC-08: China e India
+
+@pytest.mark.parametrize(
+    ("country", "raw", "id_type", "entity", "check_digit"),
+    [
+        ("CN", "91350100M000100Y43", "USCC", "company", True),
+        ("CN", "91110000600037341L", "USCC", "company", True),
+        ("IN", "27AAPFU0939F1ZV", "GSTIN", "company", True),
+        ("IN", "29AAGCB7383J1Z4", "GSTIN", "company", True),
+        ("IN", "AAPFU0939F", "PAN", "company", None),
+        ("IN", "ABCPE1234F", "PAN", "person", None),
+    ],
+)
+def test_ac07_china_and_india_valid_ids(country, raw, id_type, entity, check_digit) -> None:
+    outcome = tax_id.validate(country, raw)
+    assert outcome.valid and outcome.id_type == id_type and outcome.entity == entity
+    assert outcome.check_digit_ok is check_digit
+
+
+@pytest.mark.parametrize(
+    ("country", "raw", "reason"),
+    [
+        ("CN", "91350100M000100Y44", "check_digit_mismatch"),
+        ("CN", "91350100M000100Y4", "bad_length"),
+        ("CN", "9135010OM000100Y43", "bad_characters"),
+        ("IN", "27AAPFU0939F1ZW", "check_digit_mismatch"),
+        ("IN", "40AAPFU0939F1ZV", "bad_prefix"),
+        ("IN", "AAPXU0939F", "bad_characters"),
+    ],
+)
+def test_ac07_china_and_india_errors(country, raw, reason) -> None:
+    outcome = tax_id.validate(country, raw)
+    assert not outcome.valid and outcome.reason == reason
+
+
+def test_ac08_china_makeup_workday_and_india_holiday() -> None:
+    sunday = business_days.check("CN", date(2026, 1, 4))
+    assert sunday.business_day and sunday.reason is None
+    eve = business_days.check("CN", date(2026, 2, 16))
+    assert eve.reason == "holiday" and eve.next_business_day == date(2026, 2, 24)
+    republic = business_days.check("IN", date(2026, 1, 26))
+    assert republic.reason == "holiday" and republic.holiday_name == "Republic Day"
+
+
+async def test_india_pan_over_http_and_counterparty_cn(client: httpx.AsyncClient, api_key: str) -> None:
+    pan = await client.post(TAX, json={"country": "IN", "tax_id": "AAPFU0939F"}, headers=KEY)
+    assert pan.status_code == 200
+    assert pan.json()["checks"] == {"format": True, "check_digit": None} and pan.json()["valid"] is True
+    cp = await client.post(CP, json={"country": "CN", "tax_id": "91350100M000100Y43", "date": "2026-01-04"},
+                           headers=KEY)
+    body = cp.json()
+    assert cp.status_code == 200 and body["verdict"] == "OK"
+    assert body["fx"] is None and body["flags"] == ["fx_not_covered"]

@@ -1,4 +1,4 @@
-"""Validación de identificadores fiscales latinoamericanos (specs/13-latam-verification.spec.md, sección 3.1).
+"""Validación de identificadores fiscales de Latinoamérica, China e India (specs/13-latam-verification.spec.md, 3.1).
 
 Solo formato y dígito verificador: no consulta padrones oficiales.
 """
@@ -28,12 +28,12 @@ class TaxIdOutcome:
     id_type: str
     entity: str | None
     format_ok: bool
-    check_digit_ok: bool
+    check_digit_ok: bool | None  # None: el tipo de identificador no tiene dígito verificador (PAN)
     reason: str | None
 
     @property
     def valid(self) -> bool:
-        return self.format_ok and self.check_digit_ok
+        return self.format_ok and self.check_digit_ok is not False
 
 
 def normalize(raw: str) -> str:
@@ -152,7 +152,55 @@ def check_co(tax_id: str) -> TaxIdOutcome:
     return _out("CO", tax_id, t, None, True, ok, None if ok else "check_digit_mismatch")
 
 
-_CHECKS = {"AR": check_ar, "BR": check_br, "MX": check_mx, "CO": check_co}
+_USCC_CHARS = "0123456789ABCDEFGHJKLMNPQRTUWXY"
+_USCC_WEIGHTS = (1, 3, 9, 27, 19, 26, 16, 17, 20, 29, 25, 13, 8, 24, 10, 30, 28)
+_GST_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+_GST_STATES = {f"{n:02d}" for n in range(1, 39)} | {"97", "99"}
+_PAN = re.compile(r"[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]")
+
+
+def check_cn(tax_id: str) -> TaxIdOutcome:
+    """Código Unificado de Crédito Social (统一社会信用代码), GB 32100-2015."""
+    t = "USCC"
+    if len(tax_id) != 18:
+        return _out("CN", tax_id, t, reason="bad_length")
+    if any(c not in _USCC_CHARS for c in tax_id) or not tax_id[2:8].isdigit():
+        return _out("CN", tax_id, t, reason="bad_characters")
+    if tax_id[0] not in "123456789ABCDEFGNY":
+        return _out("CN", tax_id, t, reason="bad_prefix")
+    total = sum(_USCC_CHARS.index(c) * w for c, w in zip(tax_id[:17], _USCC_WEIGHTS))
+    expected = _USCC_CHARS[(31 - total % 31) % 31]
+    ok = tax_id[17] == expected
+    return _out("CN", tax_id, t, "company", True, ok, None if ok else "check_digit_mismatch")
+
+
+def _pan_entity(pan: str) -> str:
+    return "person" if pan[3] == "P" else "company"
+
+
+def check_in(tax_id: str) -> TaxIdOutcome:
+    """GSTIN (15 caracteres, con dígito verificador) o PAN (10, solo formato)."""
+    if len(tax_id) == 10:
+        if not _PAN.fullmatch(tax_id):
+            return _out("IN", tax_id, "PAN", reason="bad_characters")
+        return _out("IN", tax_id, "PAN", _pan_entity(tax_id), True, None)
+    t = "GSTIN"
+    if len(tax_id) != 15:
+        return _out("IN", tax_id, t, reason="bad_length")
+    if any(c not in _GST_CHARS for c in tax_id) or not _PAN.fullmatch(tax_id[2:12]):
+        return _out("IN", tax_id, t, reason="bad_characters")
+    if tax_id[:2] not in _GST_STATES:
+        return _out("IN", tax_id, t, reason="bad_prefix")
+    total = 0
+    for i, c in enumerate(tax_id[:14]):
+        product = _GST_CHARS.index(c) * (2 if i % 2 else 1)
+        total += product // 36 + product % 36
+    expected = _GST_CHARS[(36 - total % 36) % 36]
+    ok = tax_id[14] == expected
+    return _out("IN", tax_id, t, _pan_entity(tax_id[2:12]), True, ok, None if ok else "check_digit_mismatch")
+
+
+_CHECKS = {"AR": check_ar, "BR": check_br, "MX": check_mx, "CO": check_co, "CN": check_cn, "IN": check_in}
 
 
 def validate(country: str, raw: str) -> TaxIdOutcome:
