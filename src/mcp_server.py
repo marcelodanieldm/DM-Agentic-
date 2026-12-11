@@ -43,7 +43,9 @@ from src.schemas.mcp import (
 )
 from src.schemas.agent_ready import AgentReadyRequest
 from src.schemas.agent_trust import AgentTrustRequest
+from src.schemas.booking_guard import BookingGuardRequest
 from src.schemas.kya import KyaRequest
+from src.schemas.localize import LocalizeRequest
 from src.schemas.latam_verification import BusinessDayQuery, CounterpartyRequest, TaxIdRequest
 from src.schemas.oracle_latam import OracleLatamQuery
 from src.schemas.pre_trade import PreTradeRequest
@@ -164,6 +166,25 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         ),
         endpoint="/v1/kya",
         request_model=KyaRequest,
+    ),
+    ToolDefinition(
+        name="check_travel_booking",
+        description=(
+            "Before your travel agent pays a hotel, flight, tour or transfer: APPROVE, ASK_HUMAN or BLOCK from your "
+            "limits, budget, dates, refund terms and allowed sellers, with the reasons and a short approval message "
+            "in English, Spanish or Portuguese."
+        ),
+        endpoint="/v1/travel/booking-guard",
+        request_model=BookingGuardRequest,
+    ),
+    ToolDefinition(
+        name="localize_for_agents",
+        description=(
+            "Translates up to 20 product, travel or support texts into English, Spanish, Portuguese or Chinese and "
+            "checks that numbers, prices, currency codes, URLs, emails and glossary terms did not change."
+        ),
+        endpoint="/v1/localize",
+        request_model=LocalizeRequest,
     ),
     ToolDefinition(
         name="check_agent_ready_site",

@@ -102,4 +102,4 @@ def test_l04_llms_txt_file_matches_route_contract() -> None:
 
 
 async def test_l06_health_reports_new_version(client: httpx.AsyncClient) -> None:
-    assert (await client.get("/health")).json() == {"status": "ok", "version": "1.14.0"}
+    assert (await client.get("/health")).json() == {"status": "ok", "version": "1.15.0"}

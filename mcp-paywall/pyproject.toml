@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dm-paywall"
-version = "0.1.0"
-description = "Charge per MCP tool call: x402 USDC on Base or Solana, prepaid credit keys and Polar license keys, with per-tool metering."
+version = "0.2.0"
+description = "Charge AI agents per MCP tool call or per page read: x402 USDC on Base or Solana, prepaid credit keys and Polar license keys, with per-tool metering."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"

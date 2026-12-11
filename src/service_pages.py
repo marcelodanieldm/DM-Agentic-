@@ -3,6 +3,8 @@
 - /ready, /ready/es, /ready/pt: negocio listo para agentes de IA (puestos 7 y 9).
 - /staff, /staff/es, /staff/pt: empleados digitales de alquiler (puesto 8).
 - /kya, /kya/es, /kya/pt: conoce a tu agente (puesto 12).
+- /travel, /publishers, /localize (y /es, /pt): reservas que pagan con reglas, pago por lectura y traducción
+  para agentes (puestos 13, 14 y 15).
 """
 
 from __future__ import annotations
@@ -402,7 +404,337 @@ KYA = {
     },
 }
 
-PAGES = {"ready": READY, "staff": STAFF, "kya": KYA}
+TRAVEL = {
+    "en": {
+        "title": "Booking agents that pay safely · For travel agencies and companies",
+        "tag": "Travel agents",
+        "eyebrow": "For travel agencies, tour operators and companies that book trips",
+        "h1": "Let your AI agent <span class=\"mark\">book and pay</span>, with your rules.",
+        "lead": "An agent that books and pays hotels, tours and transfers is only useful if it never pays what it "
+                "shouldn't. Every payment goes through your rules first: approve, ask you on WhatsApp, or block.",
+        "cta": "Talk to us",
+        "fine": "From 0.03 USD per checked payment. DM Global never holds your money: you pay with your own account "
+                "or card.",
+        "what_h": "What it checks before paying",
+        "what": [
+            ("Limits", "Up to your limit the agent pays alone; above it, it asks; far above it, it stops."),
+            ("Trip budget", "It never spends more than what is left for the trip or the month."),
+            ("Dates and nights", "No past dates, no check-out before check-in, no stays longer than allowed."),
+            ("Refund terms", "Non-refundable or unclear bookings need a person, unless you allow them."),
+            ("Sellers", "Pays only the hotels, airlines and operators on your list; never the ones you block."),
+            ("Approval on WhatsApp", "One short message with the reasons. You answer YES and the agent pays."),
+        ],
+        "plans": [
+            ("Pay per check", "0.03", "USD / check", "No contract.", ["API and MCP tool",
+             "Approve, ask a person or block, with reasons", "Approval message in English, Spanish or Portuguese"]),
+            ("Booking agent", "600", "USD", "One time.", ["Agent connected to your catalog or suppliers",
+             "Your limits and sellers", "Approvals by WhatsApp", "Tests with real bookings before going live"]),
+            ("Operation", "49", "USD / month", "Cancel any time.", ["Up to 2,000 checks a month",
+             "Monthly report of spending and approvals", "Rule changes included"]),
+        ],
+        "how": [
+            ("Rules", "We agree on limits, budget, refund terms and the sellers you trust."),
+            ("Connect", "Your agent calls the check before every payment, through the API or MCP."),
+            ("Approve", "What needs you arrives on WhatsApp with the reasons. Everything else flows."),
+            ("Report", "Each month you see what was paid, approved and blocked."),
+        ],
+        "contact_p": "Tell us what you book and how many trips a month. We reply within one business day.",
+    },
+    "es": {
+        "title": "Agentes de reservas que pagan seguro · Para agencias de viaje y empresas",
+        "tag": "Agentes de viaje",
+        "eyebrow": "Para agencias de viaje, operadores de turismo y empresas que reservan viajes",
+        "h1": "Que tu agente de IA <span class=\"mark\">reserve y pague</span>, con tus reglas.",
+        "lead": "Un agente que reserva y paga hoteles, excursiones y traslados solo sirve si nunca paga lo que no "
+                "debe. Cada pago pasa antes por tus reglas: se aprueba, te pregunta por WhatsApp o se frena.",
+        "cta": "Hablemos",
+        "fine": "Desde 0,03 USD por pago revisado. DM Global nunca toca tu dinero: pagas con tu propia cuenta o "
+                "tarjeta.",
+        "what_h": "Qué revisa antes de pagar",
+        "what": [
+            ("Topes", "Hasta tu límite el agente paga solo; por encima, pregunta; muy por encima, se frena."),
+            ("Presupuesto del viaje", "Nunca gasta más de lo que queda para el viaje o el mes."),
+            ("Fechas y noches", "Nada de fechas pasadas, salidas antes de la entrada ni estadías más largas de lo "
+             "permitido."),
+            ("Reembolso", "Lo no reembolsable o dudoso necesita a una persona, salvo que lo permitas."),
+            ("Proveedores", "Solo paga a los hoteles, aerolíneas y operadores de tu lista; nunca a los que bloqueas."),
+            ("Aprobación por WhatsApp", "Un mensaje corto con los motivos. Respondes SÍ y el agente paga."),
+        ],
+        "plans": [
+            ("Pago por revisión", "0,03", "USD / revisión", "Sin contrato.", ["API y herramienta MCP",
+             "Aprobar, preguntar o frenar, con motivos", "Mensaje de aprobación en español, inglés o portugués"]),
+            ("Agente de reservas", "600", "USD", "Pago único.", ["Agente conectado a tu catálogo o proveedores",
+             "Tus topes y proveedores", "Aprobaciones por WhatsApp", "Pruebas con reservas reales antes de salir"]),
+            ("Operación", "49", "USD / mes", "Cancelas cuando quieras.", ["Hasta 2.000 revisiones al mes",
+             "Informe mensual de gastos y aprobaciones", "Cambios de reglas incluidos"]),
+        ],
+        "how": [
+            ("Reglas", "Acordamos topes, presupuesto, condiciones de reembolso y los proveedores de confianza."),
+            ("Conexión", "Tu agente consulta la revisión antes de cada pago, por API o MCP."),
+            ("Aprobación", "Lo que te necesita llega por WhatsApp con los motivos. Lo demás sigue solo."),
+            ("Informe", "Cada mes ves qué se pagó, qué se aprobó y qué se frenó."),
+        ],
+        "contact_p": "Cuéntanos qué reservas y cuántos viajes al mes. Te respondemos en un día hábil.",
+    },
+    "pt": {
+        "title": "Agentes de reservas que pagam com segurança · Para agências de viagem e empresas",
+        "tag": "Agentes de viagem",
+        "eyebrow": "Para agências de viagem, operadoras de turismo e empresas que reservam viagens",
+        "h1": "Deixe seu agente de IA <span class=\"mark\">reservar e pagar</span>, com as suas regras.",
+        "lead": "Um agente que reserva e paga hotéis, passeios e traslados só serve se nunca pagar o que não deve. "
+                "Cada pagamento passa antes pelas suas regras: é aprovado, pergunta a você no WhatsApp ou é barrado.",
+        "cta": "Vamos conversar",
+        "fine": "A partir de 0,03 USD por pagamento revisado. A DM Global nunca toca no seu dinheiro: você paga com "
+                "sua própria conta ou cartão.",
+        "what_h": "O que ele confere antes de pagar",
+        "what": [
+            ("Limites", "Até o seu limite o agente paga sozinho; acima, pergunta; muito acima, para."),
+            ("Orçamento da viagem", "Nunca gasta mais do que resta para a viagem ou o mês."),
+            ("Datas e noites", "Nada de datas passadas, saída antes da entrada ou estadias maiores que o permitido."),
+            ("Reembolso", "O que não é reembolsável ou não está claro precisa de uma pessoa, a menos que você permita."),
+            ("Fornecedores", "Só paga os hotéis, companhias aéreas e operadoras da sua lista; nunca os bloqueados."),
+            ("Aprovação no WhatsApp", "Uma mensagem curta com os motivos. Você responde SIM e o agente paga."),
+        ],
+        "plans": [
+            ("Pagamento por revisão", "0,03", "USD / revisão", "Sem contrato.", ["API e ferramenta MCP",
+             "Aprovar, perguntar ou barrar, com motivos", "Mensagem de aprovação em português, espanhol ou inglês"]),
+            ("Agente de reservas", "600", "USD", "Pagamento único.", ["Agente conectado ao seu catálogo ou "
+             "fornecedores", "Seus limites e fornecedores", "Aprovações pelo WhatsApp",
+             "Testes com reservas reais antes de entrar no ar"]),
+            ("Operação", "49", "USD / mês", "Cancele quando quiser.", ["Até 2.000 revisões por mês",
+             "Relatório mensal de gastos e aprovações", "Mudanças de regras incluídas"]),
+        ],
+        "how": [
+            ("Regras", "Combinamos limites, orçamento, condições de reembolso e os fornecedores de confiança."),
+            ("Conexão", "Seu agente consulta a revisão antes de cada pagamento, por API ou MCP."),
+            ("Aprovação", "O que precisa de você chega no WhatsApp com os motivos. O resto segue sozinho."),
+            ("Relatório", "Todo mês você vê o que foi pago, aprovado e barrado."),
+        ],
+        "contact_p": "Conte o que você reserva e quantas viagens por mês. Respondemos em um dia útil.",
+    },
+}
+
+PUBLISHERS = {
+    "en": {
+        "title": "Pay per read · Get paid when AI agents read your content",
+        "tag": "Pay per read",
+        "eyebrow": "For news sites, blogs, newsletters and paid reports",
+        "h1": "AI agents read your work. <span class=\"mark\">Now they pay</span> for it.",
+        "lead": "ChatGPT, Claude and Perplexity read your articles to answer their users. With pay per read, people "
+                "keep reading for free and AI agents pay a few cents per page, in USDC or with prepaid credits.",
+        "cta": "Talk to us",
+        "fine": "The kit is open source (MIT) and free. We only charge for setting it up.",
+        "what_h": "How it works on your site",
+        "what": [
+            ("People read free", "Readers and search engines like Google see your site as always."),
+            ("Agents pay per page", "Known AI agents get a price and how to pay before they read."),
+            ("Your prices", "One price for the site and another for premium sections or reports."),
+            ("Charged only on success", "If the page fails, nothing is charged."),
+            ("Terms agents find", "robots.txt and llms.txt stay free and explain your terms."),
+            ("Two ways to pay", "USDC on Base or Solana, or credits bought by card."),
+        ],
+        "plans": [
+            ("Open-source kit", "0", "USD", "Free forever.", ["dm-paywall on GitHub",
+             "For Python sites (FastAPI, Django, Starlette)", "Guide in English and Spanish"]),
+            ("Setup", "350", "USD", "One time.", ["Installed on your site, or in front of it as a proxy",
+             "Your wallet and card credits", "Prices by section", "robots.txt and llms.txt with your terms"]),
+            ("Report", "19", "USD / month", "Cancel any time.", ["Reads and revenue by agent and page",
+             "Monthly price review"]),
+        ],
+        "how": [
+            ("Free check", "We look at which AI agents already read your site and how often."),
+            ("Prices", "We set the price per page and per section with you."),
+            ("Setup", "We install the kit and test it with real agents."),
+            ("Report", "Each month you see which agents read and paid."),
+        ],
+        "contact_p": "Tell us your site and how you publish. We reply within one business day.",
+    },
+    "es": {
+        "title": "Pago por lectura · Cobra cuando los agentes de IA leen tu contenido",
+        "tag": "Pago por lectura",
+        "eyebrow": "Para medios, blogs, newsletters e informes pagos",
+        "h1": "Los agentes de IA leen tu trabajo. <span class=\"mark\">Ahora lo pagan</span>.",
+        "lead": "ChatGPT, Claude y Perplexity leen tus artículos para responder a sus usuarios. Con el pago por "
+                "lectura, las personas siguen leyendo gratis y los agentes de IA pagan unos centavos por página, en "
+                "USDC o con créditos prepagos.",
+        "cta": "Hablemos",
+        "fine": "El kit es de código abierto (MIT) y gratis. Solo cobramos la puesta en marcha.",
+        "what_h": "Cómo funciona en tu sitio",
+        "what": [
+            ("Las personas leen gratis", "Los lectores y buscadores como Google ven tu sitio como siempre."),
+            ("Los agentes pagan por página", "Los agentes de IA conocidos reciben el precio y cómo pagar antes de "
+             "leer."),
+            ("Tus precios", "Un precio para el sitio y otro para secciones o informes premium."),
+            ("Se cobra solo si funciona", "Si la página falla, no se cobra nada."),
+            ("Condiciones a la vista", "robots.txt y llms.txt siguen gratis y explican tus condiciones."),
+            ("Dos formas de pago", "USDC en Base o Solana, o créditos comprados con tarjeta."),
+        ],
+        "plans": [
+            ("Kit abierto", "0", "USD", "Gratis para siempre.", ["dm-paywall en GitHub",
+             "Para sitios en Python (FastAPI, Django, Starlette)", "Guía en español e inglés"]),
+            ("Puesta en marcha", "350", "USD", "Pago único.", ["Instalado en tu sitio o delante, como proxy",
+             "Tu billetera y créditos con tarjeta", "Precios por sección", "robots.txt y llms.txt con tus condiciones"]),
+            ("Informe", "19", "USD / mes", "Cancelas cuando quieras.", ["Lecturas e ingresos por agente y página",
+             "Revisión mensual de precios"]),
+        ],
+        "how": [
+            ("Diagnóstico gratis", "Vemos qué agentes de IA ya leen tu sitio y con qué frecuencia."),
+            ("Precios", "Definimos contigo el precio por página y por sección."),
+            ("Instalación", "Instalamos el kit y lo probamos con agentes reales."),
+            ("Informe", "Cada mes ves qué agentes leyeron y pagaron."),
+        ],
+        "contact_p": "Cuéntanos cuál es tu sitio y cómo publicas. Te respondemos en un día hábil.",
+    },
+    "pt": {
+        "title": "Pagamento por leitura · Receba quando agentes de IA leem seu conteúdo",
+        "tag": "Pagamento por leitura",
+        "eyebrow": "Para sites de notícias, blogs, newsletters e relatórios pagos",
+        "h1": "Agentes de IA leem o seu trabalho. <span class=\"mark\">Agora eles pagam</span>.",
+        "lead": "ChatGPT, Claude e Perplexity leem seus artigos para responder aos usuários deles. Com o pagamento por "
+                "leitura, as pessoas continuam lendo de graça e os agentes de IA pagam alguns centavos por página, em "
+                "USDC ou com créditos pré-pagos.",
+        "cta": "Vamos conversar",
+        "fine": "O kit é de código aberto (MIT) e grátis. Só cobramos a implantação.",
+        "what_h": "Como funciona no seu site",
+        "what": [
+            ("Pessoas leem grátis", "Leitores e buscadores como o Google veem o seu site como sempre."),
+            ("Agentes pagam por página", "Agentes de IA conhecidos recebem o preço e como pagar antes de ler."),
+            ("Seus preços", "Um preço para o site e outro para seções ou relatórios premium."),
+            ("Só cobra se funcionar", "Se a página falhar, nada é cobrado."),
+            ("Condições à vista", "robots.txt e llms.txt continuam grátis e explicam suas condições."),
+            ("Duas formas de pagamento", "USDC na Base ou Solana, ou créditos comprados com cartão."),
+        ],
+        "plans": [
+            ("Kit aberto", "0", "USD", "Grátis para sempre.", ["dm-paywall no GitHub",
+             "Para sites em Python (FastAPI, Django, Starlette)", "Guia em inglês e espanhol"]),
+            ("Implantação", "350", "USD", "Pagamento único.", ["Instalado no seu site ou na frente dele, como proxy",
+             "Sua carteira e créditos com cartão", "Preços por seção", "robots.txt e llms.txt com suas condições"]),
+            ("Relatório", "19", "USD / mês", "Cancele quando quiser.", ["Leituras e receita por agente e página",
+             "Revisão mensal de preços"]),
+        ],
+        "how": [
+            ("Diagnóstico grátis", "Vemos quais agentes de IA já leem o seu site e com que frequência."),
+            ("Preços", "Definimos com você o preço por página e por seção."),
+            ("Implantação", "Instalamos o kit e testamos com agentes reais."),
+            ("Relatório", "Todo mês você vê quais agentes leram e pagaram."),
+        ],
+        "contact_p": "Conte qual é o seu site e como você publica. Respondemos em um dia útil.",
+    },
+}
+
+LOCALIZE = {
+    "en": {
+        "title": "Translation for AI agents · Sell in English, Spanish, Portuguese and Chinese",
+        "tag": "Localize",
+        "eyebrow": "For stores, marketplaces, travel businesses and the agents that sell for them",
+        "h1": "Your catalog in <span class=\"mark\">four languages</span>, with prices that never change.",
+        "lead": "Agents sell to buyers in many countries. We translate product, travel and support texts into "
+                "English, Spanish, Portuguese and Chinese, and check every translation: prices, numbers, currencies, "
+                "links and brand names stay exactly as in the original.",
+        "cta": "Talk to us",
+        "fine": "Pay per call from 0.03 USD for up to 20 texts, or ask us to translate your whole catalog.",
+        "what_h": "What you get",
+        "what": [
+            ("Four languages", "English, Spanish, Portuguese and Chinese, in one call."),
+            ("Regional variants", "Spanish for Mexico, Argentina, Colombia or Spain; Brazilian Portuguese; "
+             "simplified or traditional Chinese."),
+            ("Prices untouched", "Every number and currency code is checked against the original."),
+            ("Links and emails", "URLs and addresses come back exactly as they were."),
+            ("Your brand words", "A glossary of names that are never translated."),
+            ("Clear flags", "Each text says whether it passed the check and what changed."),
+        ],
+        "plans": [
+            ("Pay per call", "0.03", "USD / call", "Up to 20 texts per call.", ["API and MCP tool",
+             "Integrity check on every text", "Pay in USDC or with credits"]),
+            ("Catalog", "150", "USD", "One time.", ["Up to 500 products or tours in 3 languages",
+             "A person reviews every flagged text", "Delivered as CSV or JSON, or in your store"]),
+            ("Updates", "29", "USD / month", "Cancel any time.", ["New and changed products every month",
+             "Up to 200 texts a month"]),
+        ],
+        "how": [
+            ("Free sample", "We translate 10 of your products so you can judge the quality."),
+            ("Glossary", "We list the brand and product names that stay as they are."),
+            ("Translate", "Your whole catalog, in the languages you sell in."),
+            ("Review", "Anything flagged is fixed by a person before delivery."),
+        ],
+        "contact_p": "Tell us what you sell and in which countries. We reply within one business day.",
+    },
+    "es": {
+        "title": "Traducción para agentes de IA · Vende en español, inglés, portugués y chino",
+        "tag": "Traducción",
+        "eyebrow": "Para tiendas, marketplaces, turismo y los agentes que venden por ellos",
+        "h1": "Tu catálogo en <span class=\"mark\">cuatro idiomas</span>, con precios que nunca cambian.",
+        "lead": "Los agentes venden a compradores de muchos países. Traducimos textos de productos, viajes y atención "
+                "al español, inglés, portugués y chino, y revisamos cada traducción: precios, números, monedas, "
+                "enlaces y marcas quedan exactamente como en el original.",
+        "cta": "Hablemos",
+        "fine": "Pago por consulta desde 0,03 USD por hasta 20 textos, o te traducimos el catálogo completo.",
+        "what_h": "Qué recibes",
+        "what": [
+            ("Cuatro idiomas", "Español, inglés, portugués y chino, en una sola consulta."),
+            ("Variantes regionales", "Español de México, Argentina, Colombia o España; portugués de Brasil; chino "
+             "simplificado o tradicional."),
+            ("Precios intactos", "Cada número y código de moneda se compara con el original."),
+            ("Enlaces y correos", "Las URL y direcciones vuelven tal cual estaban."),
+            ("Tus marcas", "Un glosario de nombres que nunca se traducen."),
+            ("Avisos claros", "Cada texto dice si pasó la revisión y qué cambió."),
+        ],
+        "plans": [
+            ("Pago por consulta", "0,03", "USD / consulta", "Hasta 20 textos por consulta.", ["API y herramienta MCP",
+             "Revisión de integridad en cada texto", "Pago en USDC o con créditos"]),
+            ("Catálogo", "150", "USD", "Pago único.", ["Hasta 500 productos o excursiones en 3 idiomas",
+             "Una persona revisa cada texto marcado", "Entrega en CSV o JSON, o en tu tienda"]),
+            ("Actualizaciones", "29", "USD / mes", "Cancelas cuando quieras.", ["Productos nuevos y cambios cada mes",
+             "Hasta 200 textos al mes"]),
+        ],
+        "how": [
+            ("Muestra gratis", "Traducimos 10 de tus productos para que juzgues la calidad."),
+            ("Glosario", "Listamos los nombres de marca y producto que no se tocan."),
+            ("Traducción", "Todo tu catálogo, en los idiomas en los que vendes."),
+            ("Revisión", "Lo que salga marcado lo corrige una persona antes de entregarlo."),
+        ],
+        "contact_p": "Cuéntanos qué vendes y en qué países. Te respondemos en un día hábil.",
+    },
+    "pt": {
+        "title": "Tradução para agentes de IA · Venda em português, inglês, espanhol e chinês",
+        "tag": "Tradução",
+        "eyebrow": "Para lojas, marketplaces, turismo e os agentes que vendem por eles",
+        "h1": "Seu catálogo em <span class=\"mark\">quatro idiomas</span>, com preços que nunca mudam.",
+        "lead": "Agentes vendem para compradores de muitos países. Traduzimos textos de produtos, viagens e "
+                "atendimento para português, inglês, espanhol e chinês, e conferimos cada tradução: preços, números, "
+                "moedas, links e marcas ficam exatamente como no original.",
+        "cta": "Vamos conversar",
+        "fine": "Pagamento por consulta a partir de 0,03 USD para até 20 textos, ou traduzimos o catálogo inteiro.",
+        "what_h": "O que você recebe",
+        "what": [
+            ("Quatro idiomas", "Português, inglês, espanhol e chinês, em uma só consulta."),
+            ("Variantes regionais", "Português do Brasil ou de Portugal; espanhol do México, da Argentina, da "
+             "Colômbia ou da Espanha; chinês simplificado ou tradicional."),
+            ("Preços intactos", "Cada número e código de moeda é comparado com o original."),
+            ("Links e e-mails", "URLs e endereços voltam exatamente como estavam."),
+            ("Suas marcas", "Um glossário de nomes que nunca são traduzidos."),
+            ("Avisos claros", "Cada texto diz se passou na conferência e o que mudou."),
+        ],
+        "plans": [
+            ("Pagamento por consulta", "0,03", "USD / consulta", "Até 20 textos por consulta.",
+             ["API e ferramenta MCP", "Conferência de integridade em cada texto", "Pagamento em USDC ou com créditos"]),
+            ("Catálogo", "150", "USD", "Pagamento único.", ["Até 500 produtos ou passeios em 3 idiomas",
+             "Uma pessoa revisa cada texto marcado", "Entrega em CSV ou JSON, ou na sua loja"]),
+            ("Atualizações", "29", "USD / mês", "Cancele quando quiser.", ["Produtos novos e alterados todo mês",
+             "Até 200 textos por mês"]),
+        ],
+        "how": [
+            ("Amostra grátis", "Traduzimos 10 dos seus produtos para você avaliar a qualidade."),
+            ("Glossário", "Listamos os nomes de marca e produto que não mudam."),
+            ("Tradução", "Todo o seu catálogo, nos idiomas em que você vende."),
+            ("Revisão", "O que sair marcado é corrigido por uma pessoa antes da entrega."),
+        ],
+        "contact_p": "Conte o que você vende e em quais países. Respondemos em um dia útil.",
+    },
+}
+
+PAGES = {"ready": READY, "staff": STAFF, "kya": KYA, "travel": TRAVEL, "publishers": PUBLISHERS,
+         "localize": LOCALIZE}
 
 
 def render(page: str, lang: str, contact_url: str) -> str:

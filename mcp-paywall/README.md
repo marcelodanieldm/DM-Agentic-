@@ -1,6 +1,6 @@
 # dm-paywall
 
-Charge per tool call on your MCP server. [Leer en español](README.es.md).
+Charge per tool call on your MCP server, or per page an AI agent reads. [Leer en español](README.es.md).
 
 `dm-paywall` sits in front of any Streamable HTTP MCP server written in Python and charges each paid tool call in one of three ways:
 
@@ -88,6 +88,22 @@ result = await paywall.call("forecast", do_the_work, api_key=key)
 - Paid tools cannot be called inside a JSON-RPC batch.
 - A payment over the price is accepted and the difference is not refunded.
 - SQLite fits one server process. For several replicas, put the ledger behind a shared database.
+
+## Pay per read for publishers and creators
+
+`PayPerReadMiddleware` works on any ASGI site (FastAPI, Starlette, Django). People and regular search crawlers read for free; AI agents pay per page.
+
+```python
+from dm_paywall import Paywall, PaywallConfig, PayPerReadMiddleware
+
+paywall = Paywall(PaywallConfig(base_wallet="0xYOUR_WALLET"), {"read": "0.01", "premium": "0.05"})
+app = PayPerReadMiddleware(app, paywall, prices_by_prefix={"/": "read", "/reports": "premium"})
+```
+
+- A caller counts as an agent if it sends `X-API-Key`, `X-Payment-Tx` or `Signature-Agent`, or if its User-Agent belongs to a known agent (GPTBot, ChatGPT-User, ClaudeBot, PerplexityBot and others; change the list with `agent_patterns`).
+- Without payment it gets `402` with the price, the wallet and how to pay. With payment it gets the page and is charged only if the response is 2xx; the response carries `X-Paywall-Charged`.
+- `robots.txt`, `llms.txt`, `llms-full.txt`, `sitemap.xml` and `favicon.ico` are always free, so agents can find the terms.
+- Only `GET` and `HEAD` are charged.
 
 ## Setup service
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.14.0"
+    "version": "1.15.0"
   },
   "paths": {
     "/health": {
@@ -1608,6 +1608,236 @@
         }
       }
     },
+    "/v1/travel/booking-guard": {
+      "post": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Travel booking guard: may your agent pay this booking?",
+        "description": "Before a travel agent pays a hotel, flight, tour or transfer, answers APPROVE, ASK_HUMAN or BLOCK from your limits, budget, dates, refund terms and allowed sellers, with the reasons, a short approval message in English, Spanish or Portuguese and a SHA-256 decision id for your records. No external calls. Costs 0.03 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "operationId": "booking_guard_v1_travel_booking_guard_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingGuardRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingGuardResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment missing or invalid, or not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/localize": {
+      "post": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Commercial translation for agents, with an integrity check",
+        "description": "Translates up to 20 product, travel or support texts into English, Spanish, Portuguese or Chinese and checks each translation: numbers, prices, currency codes, URLs, emails and your glossary terms must stay exactly as in the original. Each item comes back with integrity_ok and the issues found. Costs 0.03 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "operationId": "localize_v1_localize_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalizeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalizeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment missing or invalid, or not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The translation model did not respond. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/travel-bridge": {
       "post": {
         "tags": [
@@ -2057,6 +2287,330 @@
           "credits_charged"
         ],
         "title": "BillingInfo"
+      },
+      "BookingGuardRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hotel",
+              "flight",
+              "tour",
+              "transfer",
+              "package",
+              "other"
+            ],
+            "title": "Kind",
+            "description": "What is being booked."
+          },
+          "merchant": {
+            "type": "string",
+            "maxLength": 253,
+            "minLength": 3,
+            "pattern": "^[A-Za-z0-9.-]+$",
+            "title": "Merchant",
+            "description": "Domain of the seller, for example example-hotel.com."
+          },
+          "amount_usd": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Amount Usd",
+            "description": "Total to pay, in USD."
+          },
+          "check_in": {
+            "type": "string",
+            "format": "date",
+            "title": "Check In",
+            "description": "Start date (check-in, departure or tour date)."
+          },
+          "check_out": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Out",
+            "description": "End date, for stays. Optional."
+          },
+          "refundable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refundable",
+            "description": "Whether the booking can be refunded. Optional."
+          },
+          "free_cancellation_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Cancellation Until",
+            "description": "Last moment to cancel for free (ISO 8601 with time zone). Optional."
+          },
+          "travelers": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Travelers",
+            "description": "Number of travelers.",
+            "default": 1
+          },
+          "summary_language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "es",
+              "pt"
+            ],
+            "title": "Summary Language",
+            "description": "Language of approval_message: en, es or pt.",
+            "default": "en"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/BookingPolicy",
+            "description": "Your rules. All fields optional."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "merchant",
+          "amount_usd",
+          "check_in"
+        ],
+        "title": "BookingGuardRequest",
+        "examples": [
+          {
+            "amount_usd": 420,
+            "check_in": "2027-03-10",
+            "check_out": "2027-03-13",
+            "kind": "hotel",
+            "merchant": "example-hotel.com",
+            "policy": {
+              "allowed_merchants": [
+                "example-hotel.com"
+              ],
+              "approve_up_to_usd": 300
+            },
+            "refundable": true,
+            "travelers": 2
+          }
+        ]
+      },
+      "BookingGuardResponse": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "ASK_HUMAN",
+              "BLOCK"
+            ],
+            "title": "Decision"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "merchant_blocked",
+                "above_hard_limit",
+                "over_budget",
+                "date_in_past",
+                "bad_dates",
+                "too_many_nights",
+                "above_auto_approve",
+                "merchant_not_allowed",
+                "non_refundable",
+                "refund_unknown",
+                "per_night_above_limit",
+                "starts_within_48h"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hotel",
+              "flight",
+              "tour",
+              "transfer",
+              "package",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "merchant": {
+            "type": "string",
+            "title": "Merchant"
+          },
+          "amount_usd": {
+            "type": "number",
+            "title": "Amount Usd"
+          },
+          "nights": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nights"
+          },
+          "per_night_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Night Usd"
+          },
+          "approval_message": {
+            "type": "string",
+            "title": "Approval Message"
+          },
+          "decision_id": {
+            "type": "string",
+            "title": "Decision Id"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/BookingPolicy"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "reasons",
+          "kind",
+          "merchant",
+          "amount_usd",
+          "nights",
+          "per_night_usd",
+          "approval_message",
+          "decision_id",
+          "policy",
+          "billing",
+          "request_id",
+          "checked_at"
+        ],
+        "title": "BookingGuardResponse"
+      },
+      "BookingPolicy": {
+        "properties": {
+          "approve_up_to_usd": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Approve Up To Usd",
+            "description": "Bookings up to this amount can be paid without a person. Default 300.",
+            "default": 300
+          },
+          "block_above_usd": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Block Above Usd",
+            "description": "Bookings above this amount are blocked. Default 2000.",
+            "default": 2000
+          },
+          "remaining_budget_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Budget Usd",
+            "description": "Budget left for this trip or period. Optional."
+          },
+          "max_per_night_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Per Night Usd",
+            "description": "Ask a person above this price per night. Optional."
+          },
+          "max_nights": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Max Nights",
+            "description": "Block stays longer than this. Default 30.",
+            "default": 30
+          },
+          "allow_non_refundable": {
+            "type": "boolean",
+            "title": "Allow Non Refundable",
+            "description": "If false, non-refundable or unclear bookings need a person.",
+            "default": false
+          },
+          "allowed_merchants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Allowed Merchants",
+            "description": "Domains the agent may pay without asking. Empty: any."
+          },
+          "blocked_merchants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Blocked Merchants",
+            "description": "Domains the agent must never pay."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BookingPolicy"
       },
       "BusinessDayResponse": {
         "properties": {
@@ -2810,6 +3364,246 @@
           "version"
         ],
         "title": "LivenessResponse"
+      },
+      "LocalizeItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.:-]+$",
+            "title": "Id",
+            "description": "Your id for this text."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "description": "Text to translate."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "title",
+              "description",
+              "message",
+              "other"
+            ],
+            "title": "Kind",
+            "description": "What the text is.",
+            "default": "other"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "LocalizeItem"
+      },
+      "LocalizeRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LocalizeItem"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Items",
+            "description": "Up to 20 texts, 3000 characters in total."
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "en",
+              "es",
+              "pt",
+              "zh"
+            ],
+            "title": "Target",
+            "description": "Target language: en, es, pt or zh."
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en-US",
+                  "en-GB",
+                  "es-419",
+                  "es-AR",
+                  "es-MX",
+                  "es-CO",
+                  "es-ES",
+                  "pt-BR",
+                  "pt-PT",
+                  "zh-CN",
+                  "zh-TW"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale",
+            "description": "Regional variant, for example es-MX or pt-BR. Optional."
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "es",
+                  "pt",
+                  "zh"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "Source language. Optional; detected if missing."
+          },
+          "glossary": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Glossary",
+            "description": "Terms to keep exactly as written, such as brand names."
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "neutral",
+              "formal",
+              "friendly"
+            ],
+            "title": "Tone",
+            "description": "Tone of the translation.",
+            "default": "neutral"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "target"
+        ],
+        "title": "LocalizeRequest",
+        "examples": [
+          {
+            "glossary": [
+              "Iguazu"
+            ],
+            "items": [
+              {
+                "id": "sku-1",
+                "kind": "title",
+                "text": "Iguazu Falls day tour - 89 USD per person"
+              }
+            ],
+            "locale": "es-419",
+            "target": "es"
+          }
+        ]
+      },
+      "LocalizeResponse": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "en",
+              "es",
+              "pt",
+              "zh"
+            ],
+            "title": "Target"
+          },
+          "locale": {
+            "type": "string",
+            "title": "Locale"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LocalizedItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "all_ok": {
+            "type": "boolean",
+            "title": "All Ok"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "translated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Translated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target",
+          "locale",
+          "items",
+          "all_ok",
+          "billing",
+          "request_id",
+          "translated_at"
+        ],
+        "title": "LocalizeResponse"
+      },
+      "LocalizedItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "integrity_ok": {
+            "type": "boolean",
+            "title": "Integrity Ok"
+          },
+          "issues": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "number_changed",
+                "currency_changed",
+                "url_changed",
+                "email_changed",
+                "glossary_term_missing",
+                "empty"
+              ]
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "integrity_ok",
+          "issues"
+        ],
+        "title": "LocalizedItem"
       },
       "McpTool": {
         "properties": {

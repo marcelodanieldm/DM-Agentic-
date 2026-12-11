@@ -41,6 +41,7 @@ async def generate_json(
     max_timeout: float,
     system_instruction: str,
     payload: dict[str, Any],
+    timeout_cap: float = GEMINI_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
     """Un único intento. Cualquier fallo o forma inesperada es UpstreamUnavailableError (503 sin cobro)."""
     if not api_key:
@@ -57,7 +58,7 @@ async def generate_json(
             url,
             headers={"x-goog-api-key": api_key},
             json=body,
-            timeout=min(GEMINI_TIMEOUT_SECONDS, max_timeout),
+            timeout=min(timeout_cap, max_timeout),
         )
     except httpx.HTTPError as exc:
         # Solo el tipo: el mensaje de la excepción podría contener datos de la petición.
