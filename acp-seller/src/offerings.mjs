@@ -4,6 +4,8 @@ const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const MAX_AGENT_ID = 2n ** 63n - 1n;
 
+import { reviewDeliverable } from "./evaluator.mjs";
+
 export const OFFERINGS = {
   pre_trade_scan: {
     priceUsdc: 0.1,
@@ -27,6 +29,22 @@ export const OFFERINGS = {
         return "agent_id must be a non-negative integer";
       }
       return null;
+    },
+  },
+  deliverable_check: {
+    priceUsdc: 0.02,
+    route: null,
+    keys: ["deliverable", "requirement"],
+    validate(req) {
+      if (typeof req.deliverable !== "string") return "deliverable must be a string";
+      const r = req.requirement;
+      if (typeof r !== "string" && (r === null || typeof r !== "object" || Array.isArray(r))) {
+        return "requirement must be a string or a JSON object";
+      }
+      return null;
+    },
+    local(req) {
+      return reviewDeliverable(req.requirement, req.deliverable);
     },
   },
 };
@@ -61,6 +79,7 @@ export function resolveRequirement(description, content) {
 
 /** Llama al gateway y arma la entrega como texto JSON. Nunca lanza. */
 export async function fulfil(gatewayUrl, internalToken, offering, requirement, fetchImpl = fetch) {
+  if (offering.local) return JSON.stringify(offering.local(requirement));
   try {
     const response = await fetchImpl(`${gatewayUrl}${offering.route}`, {
       method: "POST",

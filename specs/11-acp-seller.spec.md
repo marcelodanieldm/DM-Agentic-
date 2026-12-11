@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `acp_seller` (servicio Node aparte) + autorización interna en el Core Gateway |
-| Versión | 1.0.0 |
+| Versión | 1.1.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | Specs 00 (1.8.0), 01 y 10 |
 | Archivos | `acp-seller/` (Node 20+, `@virtuals-protocol/acp-node-v2`), `src/gateway.py`, `src/config.py`, `docker-compose.yml`, `.github/workflows/deploy.yml` |
@@ -24,6 +24,7 @@ Se cargan en el Service Registry de Virtuals (`app.virtuals.io`).
 |---|---|---|---|---|
 | `pre_trade_scan` | 0.10 | `{"network": "base"\|"solana", "token_address": string}` | `POST /v1/pre-trade` | 5 min |
 | `agent_trust_check` | 0.05 | `{"chain": "ethereum"\|"base", "agent_id": integer ≥ 0}` | `POST /v1/agent-trust` | 5 min |
+| `deliverable_check` | 0.02 | `{"requirement": string\|object, "deliverable": string}` | — (se resuelve dentro de `acp-seller`) | 5 min |
 
 ## 3. Flujo del vendedor (ACP v2)
 
@@ -37,6 +38,29 @@ Se cargan en el Service Registry de Virtuals (`app.virtuals.io`).
    - Si responde 4xx/5xx o hay un error de red, se entrega con `submit(<JSON {"error", "http_status"}>)`. El evaluador puede rechazar y el comprador recupera los fondos.
 3. Los demás eventos (`job.completed`, `job.rejected`, `job.expired`) solo se registran en el log, sin datos del comprador.
 4. Al arrancar, `start()` retoma los trabajos en curso.
+
+## 3b. Rol de evaluador (v1.1.0)
+
+En ACP v2 el comprador puede nombrar a otro agente como **evaluador**: revisa la entrega y llama a `complete` (libera el pago al proveedor) o `reject` (devuelve los fondos al comprador). DM Agentic Hub ofrece ese rol con su misma billetera, y además vende la revisión como oferta paga (`deliverable_check`).
+
+**Revisión determinista** (`reviewDeliverable(requirement, deliverable)`, sin llamadas de red ni LLM, para que el resultado sea reproducible):
+
+| Regla | Resultado |
+|---|---|
+| Entrega vacía o solo espacios | `reject` — `empty_deliverable` |
+| Entrega de más de 256 KiB | `reject` — `deliverable_too_large` |
+| Entrega JSON con una clave `error` en la raíz | `reject` — `provider_reported_error` |
+| Requisito JSON (objeto) y entrega JSON (objeto): ningún valor de texto del requisito (≥ 3 caracteres) aparece en la entrega | `reject` — `deliverable_unrelated_to_requirement` |
+| Entrega que es solo una URL y no usa `https` | `reject` — `insecure_url` |
+| Cualquier otro caso | `complete` — `basic_checks_passed` |
+
+El resultado es `{"verdict": "complete"\|"reject", "reason": <código>, "checks": [<reglas evaluadas>]}`.
+
+**Como evaluador nombrado.** Al recibir `job.submitted` en una sesión donde `roles` incluye `evaluator`, se toma el requisito de la sala del trabajo y la entrega del evento, se aplica la revisión y se llama a `complete(reason)` o `reject(reason)`. Si no hay mensaje de requisito, se revisa solo la entrega.
+
+**Como oferta paga (`deliverable_check`).** Flujo igual al de la sección 3, pero en `job.funded` la entrega es el JSON de la revisión. No se llama al gateway.
+
+Limitación declarada: la revisión es básica (forma y coherencia mínima), no juzga calidad. El nombre de la oferta y su descripción lo dicen.
 
 ## 4. Autorización interna en el gateway
 
@@ -66,3 +90,5 @@ Si falta la dirección, el `walletId` o la clave, el servicio registra el motivo
 - [ ] **AC-04** El vendedor valida los requisitos de las dos ofertas: acepta los válidos y rechaza red desconocida, dirección vacía, `agent_id` negativo y campos de más.
 - [ ] **AC-05** El vendedor arma la entrega: un `200` del gateway se entrega tal cual, y un error se entrega como `{"error", "http_status"}`.
 - [ ] **AC-06** El servicio termina con un mensaje claro si falta configuración.
+- [ ] **AC-07** `reviewDeliverable` aplica cada regla de la sección 3b y devuelve el código esperado; una entrega correcta da `complete`.
+- [ ] **AC-08** `deliverable_check` valida sus requisitos (exactamente `requirement` y `deliverable`, este último texto) y entrega el JSON de la revisión.

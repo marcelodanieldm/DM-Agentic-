@@ -2,6 +2,7 @@
 import { AcpAgent, AssetToken, PrivyAlchemyEvmProviderAdapter } from "@virtuals-protocol/acp-node-v2";
 import { base } from "@account-kit/infra";
 
+import { reviewDeliverable } from "./evaluator.mjs";
 import { fulfil, readConfig, resolveRequirement } from "./offerings.mjs";
 
 const { config, missing } = readConfig(process.env);
@@ -51,6 +52,14 @@ seller.on("entry", async (session, entry) => {
       await session.submit(deliverable);
       accepted.delete(key);
       log(`job ${key} ${resolved.name}: entregado`);
+      return;
+    }
+    if (entry.kind === "system" && entry.event.type === "job.submitted" && session.roles?.includes("evaluator")) {
+      const requirement = session.entries.find((e) => e.kind === "message" && e.contentType === "requirement");
+      const review = reviewDeliverable(requirement?.content, entry.event.deliverable);
+      if (review.verdict === "complete") await session.complete(review.reason);
+      else await session.reject(review.reason);
+      log(`job ${key} evaluado: ${review.verdict} (${review.reason})`);
       return;
     }
     if (entry.kind === "system" && ["job.completed", "job.rejected", "job.expired"].includes(entry.event.type)) {
