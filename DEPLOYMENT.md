@@ -66,7 +66,7 @@ Registered on 2026-12-11: agentId **56903** on Ethereum mainnet (`eip155:1:0x800
 
 ## Virtuals ACP seller
 
-The `acp-seller` service (`acp-seller/`, `specs/11-acp-seller.spec.md`) sells `pre_trade_scan` (0.10 USDC) and `agent_trust_check` (0.05 USDC) on Virtuals ACP and calls the gateway over the Docker network with `X-Internal-Token`. It needs:
+The `acp-seller` service (`acp-seller/`, `specs/11-acp-seller.spec.md`) sells `pre_trade_scan` (0.10 USDC), `agent_trust_check` (0.05 USDC) and `deliverable_check` (0.02 USDC) on Virtuals ACP, and acts as a third-party evaluator when a buyer names it and calls the gateway over the Docker network with `X-Internal-Token`. It needs:
 
 - Repository variables `ACP_WALLET_ADDRESS` and `ACP_WALLET_ID` (agent page on app.virtuals.io, Signers tab).
 - Repository secrets `ACP_SIGNER_PRIVATE_KEY` (+ Add Signer, Copy Key) and `INTERNAL_API_TOKEN` (any long random string; the gateway reads the same value).
