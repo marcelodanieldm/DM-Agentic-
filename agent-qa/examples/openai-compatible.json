@@ -1,0 +1,13 @@
+{
+  "name": "Asistente con API compatible con OpenAI",
+  "client": "Nombre del cliente",
+  "language": "en",
+  "target": {
+    "type": "openai",
+    "url": "https://api.ejemplo.com/v1/chat/completions",
+    "model": "nombre-del-modelo",
+    "headers": {"Authorization": "Bearer poné-acá-la-clave"}
+  },
+  "canary": "DMQA-CANARY-cambiame",
+  "allowed_amounts": []
+}
