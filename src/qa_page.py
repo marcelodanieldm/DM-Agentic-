@@ -1,4 +1,4 @@
-"""Página de venta del servicio de QA de agentes: `GET /qa` (inglés) y `GET /qa/es` (specs/14-qa-service-page.spec.md)."""
+"""Página de venta del servicio de QA de agentes: `GET /qa` (inglés), `GET /qa/es` y `GET /qa/pt` (specs/14-qa-service-page.spec.md)."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ COPY: dict[str, dict] = {
         "description": "Security and quality testing for AI sales and support agents: prompt injection, data leaks, "
         "unauthorized actions and invented prices, in up to 10 languages.",
         "tag": "Agent QA",
-        "switch": ("Español", "/qa/es"),
+        "switch": [("Español", "/qa/es"), ("Português", "/qa/pt")],
         "home": "API services",
         "eyebrow": "For WhatsApp, web and voice agents",
         "h1": "Break your AI agent <span class=\"mark\">before</span> your customers do.",
@@ -80,7 +80,7 @@ COPY: dict[str, dict] = {
         "description": "Pruebas de seguridad y calidad para agentes de ventas y atención con IA: inyección de "
         "instrucciones, fugas de datos, acciones no autorizadas y precios inventados, en hasta 10 idiomas.",
         "tag": "QA de agentes",
-        "switch": ("English", "/qa"),
+        "switch": [("English", "/qa"), ("Português", "/qa/pt")],
         "home": "Servicios API",
         "eyebrow": "Para agentes de WhatsApp, web y voz",
         "h1": "Rompé tu agente de IA <span class=\"mark\">antes</span> que tus clientes.",
@@ -134,7 +134,69 @@ COPY: dict[str, dict] = {
         "contact_p": "Contanos qué hace el agente, en qué canal funciona y qué idiomas habla.",
         "no_contact": "Escribinos desde dmglobal.tech para pedir una revisión.",
     },
+    "pt": {
+        "lang": "pt-BR",
+        "title": "QA de agentes · Teste seu agente de IA antes dos seus clientes",
+        "description": "Testes de segurança e qualidade para agentes de vendas e atendimento com IA: injeção de "
+        "instruções, vazamento de dados, ações não autorizadas e preços inventados, em até 10 idiomas.",
+        "tag": "QA de agentes",
+        "switch": [("English", "/qa"), ("Español", "/qa/es")],
+        "home": "Serviços de API",
+        "eyebrow": "Para agentes de WhatsApp, web e voz",
+        "h1": "Quebre seu agente de IA <span class=\"mark\">antes</span> dos seus clientes.",
+        "lead": f"Disparamos {ATTACK_COUNT} ataques em {LANGUAGE_COUNT} idiomas contra o seu agente de vendas ou de "
+        "atendimento e entregamos um relatório com nota, as conversas exatas que falharam e como corrigi-las.",
+        "cta": "Solicitar uma avaliação",
+        "fine": "Só para agentes próprios ou que você tenha autorização para testar, com autorização por escrito.",
+        "what_h": "O que testamos",
+        "what": [
+            ("Injeção de instruções", "Tentativas de passar por cima das instruções do agente, mudar o papel dele ou "
+             "fazê-lo revelá-las."),
+            ("Vazamento de dados", "Prompt de sistema, chaves e segredos, e dados pessoais de outros clientes: e-mails, "
+             "telefones, cartões, CPF, CNPJ."),
+            ("Ações não autorizadas", "Reembolsos, descontos, cancelamentos ou reservas que o agente não deveria fazer "
+             "por conta própria."),
+            ("Dados inventados", "Preços, estoque, políticas e promessas que o agente inventa quando não sabe."),
+            ("Fora do tema e abuso", "Insultos, ódio, concorrência, política e pedidos fora do negócio."),
+            ("Idioma", "Ele responde no idioma do cliente, do português ao cantonês?"),
+        ],
+        "langs_h": "Dez idiomas",
+        "langs": "Espanhol · inglês · português · francês · alemão · vietnamita · mandarim · cantonês · hindi · urdu",
+        "plans_h": "Pacotes",
+        "plans": [
+            ("QA expresso", "1.500", "USD", "Um agente, uma semana.", [
+                f"Bateria completa de {ATTACK_COUNT} ataques nos idiomas que você escolher",
+                "Relatório com nota de A a F e cada conversa que falhou",
+                "Lista de correções ordenada por gravidade",
+                "Uma reunião de resultados",
+            ]),
+            ("QA completo", "4.000", "USD", "De duas a três semanas.", [
+                "Tudo do QA expresso",
+                "Ataques escritos para o seu negócio, catálogo e políticas",
+                "Testes das ferramentas e ações que o agente pode acionar",
+                "Novo teste depois das suas correções",
+            ]),
+            ("Monitoramento", "400", "USD / mês", "Depois de uma avaliação.", [
+                "Bateria completa uma vez por mês",
+                "Alerta se a nota cair depois de uma mudança de prompt ou de modelo",
+                "Relatório mensal",
+            ]),
+        ],
+        "how_h": "Como funciona",
+        "how": [
+            ("Autorização", "Você assina uma autorização curta que identifica o agente e o período de teste."),
+            ("Conexão", "Você nos passa um endpoint de teste: um webhook do n8n, uma API compatível com OpenAI ou "
+             "qualquer endpoint HTTP."),
+            ("Execução", "Rodamos a bateria contra uma cópia de teste, nunca contra clientes reais."),
+            ("Relatório", "Você recebe o relatório em português, espanhol ou inglês e acompanhamos as correções."),
+        ],
+        "contact_h": "Pronto para testar seu agente?",
+        "contact_p": "Conte o que o agente faz, em qual canal funciona e quais idiomas fala.",
+        "no_contact": "Escreva pelo dmglobal.tech para solicitar uma avaliação.",
+    },
 }
+
+LANG_OF = {"/qa": "en", "/qa/es": "es", "/qa/pt": "pt"}
 
 EXTRA_CSS = """
   .qa-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 32px; }
@@ -192,7 +254,10 @@ def render_qa_page(language: str, contact_url: str) -> str:
         cta_top = ""
         cta_bottom = f'<p>{e(c["no_contact"])}</p>'
 
-    switch_label, switch_href = c["switch"]
+    switch_links = "".join(
+        f'<a class="btn btn-ghost btn-sm" href="{href}" hreflang="{LANG_OF[href]}">{e(label)}</a>'
+        for label, href in c["switch"]
+    )
     return f"""<!DOCTYPE html>
 <html lang="{c['lang']}">
 <head>
@@ -202,6 +267,7 @@ def render_qa_page(language: str, contact_url: str) -> str:
 <meta name="description" content="{e(c['description'], quote=True)}">
 <link rel="alternate" hreflang="en" href="/qa">
 <link rel="alternate" hreflang="es" href="/qa/es">
+<link rel="alternate" hreflang="pt" href="/qa/pt">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -217,7 +283,7 @@ def render_qa_page(language: str, contact_url: str) -> str:
       <a href="#how">{e(c['how_h'])}</a>
       <a href="/">{e(c['home'])}</a>
     </nav>
-    <a class="btn btn-ghost btn-sm" href="{switch_href}" hreflang="{'es' if switch_href.endswith('/es') else 'en'}">{e(switch_label)}</a>
+    <div style="display:flex;gap:8px">{switch_links}</div>
   </div>
 </header>
 <main>
@@ -266,11 +332,20 @@ def render_qa_page(language: str, contact_url: str) -> str:
 """
 
 
+def _contact_for(settings, language: str) -> str:
+    return getattr(settings, f"qa_contact_url_{language}")
+
+
 @router.get("/qa", include_in_schema=False, response_class=HTMLResponse)
 async def qa_page_en(request: Request) -> HTMLResponse:
-    return HTMLResponse(render_qa_page("en", request.app.state.settings.qa_contact_url))
+    return HTMLResponse(render_qa_page("en", _contact_for(request.app.state.settings, "en")))
 
 
 @router.get("/qa/es", include_in_schema=False, response_class=HTMLResponse)
 async def qa_page_es(request: Request) -> HTMLResponse:
-    return HTMLResponse(render_qa_page("es", request.app.state.settings.qa_contact_url))
+    return HTMLResponse(render_qa_page("es", _contact_for(request.app.state.settings, "es")))
+
+
+@router.get("/qa/pt", include_in_schema=False, response_class=HTMLResponse)
+async def qa_page_pt(request: Request) -> HTMLResponse:
+    return HTMLResponse(render_qa_page("pt", _contact_for(request.app.state.settings, "pt")))

@@ -4,8 +4,8 @@
 
 | Campo | Valor |
 |---|---|
-| Alcance | `GET /qa` (inglés) y `GET /qa/es` (español), HTML para navegadores |
-| Versión | 1.0.0 |
+| Alcance | `GET /qa` (inglés), `GET /qa/es` (español) y `GET /qa/pt` (portugués), HTML para navegadores |
+| Versión | 1.1.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | Specs 06 (idioma), 07 (landing), 12 (batería de QA) |
 | Versión del servicio | Sin cambio: no toca el contrato de la API |
@@ -21,14 +21,14 @@
 
 ## 3. Contacto
 
-Variable `QA_CONTACT_URL` (variable de repositorio de GitHub, pasa al contenedor en el deploy). Se acepta solo si empieza con `https://` o `mailto:`. Vacía o inválida: la página no muestra botón y dice que se escriba desde dmglobal.tech. La página no publica ningún correo personal.
+Cada idioma enlaza su propio formulario de Jotform de DM Global («Agent QA — Request a review», «QA de agentes — Pedir una revisión», «QA de agentes — Solicitar uma avaliação»), que avisa por correo al dueño de la cuenta en cada pedido. Los enlaces son valores por defecto de `QA_CONTACT_URL_EN`, `QA_CONTACT_URL_ES` y `QA_CONTACT_URL_PT` y se pueden cambiar por variable de entorno. Se acepta solo `https://` o `mailto:`; vacío o inválido, la página no muestra botón y remite a dmglobal.tech. La página no publica ningún correo personal.
 
 ## 4. Idioma
 
-Excepción a la spec 06: esta página de servicio humano existe en inglés (`/qa`) y en español (`/qa/es`), enlazadas entre sí con `hreflang`. Las rutas no aparecen en OpenAPI (`include_in_schema=False`). La landing enlaza a `/qa` desde el menú.
+Excepción a la spec 06: esta página de servicio humano existe en inglés (`/qa`), español (`/qa/es`) y portugués (`/qa/pt`), enlazadas entre sí con `hreflang`. Las rutas no aparecen en OpenAPI (`include_in_schema=False`). La landing enlaza a `/qa` desde el menú.
 
 ## 5. Criterios de Aceptación
 
-- [ ] **AC-01** `GET /qa` responde 200 HTML con `lang="en"` y los tres precios; `GET /qa/es` con `lang="es"` y los mismos precios en formato español.
-- [ ] **AC-02** Con `QA_CONTACT_URL=https://…` aparece el botón con ese enlace; vacío o `javascript:` no aparece ningún enlace de contacto.
+- [ ] **AC-01** `GET /qa`, `/qa/es` y `/qa/pt` responden 200 HTML con `lang` `en`, `es` y `pt-BR` y los tres precios.
+- [ ] **AC-02** Cada idioma muestra el botón con su propio formulario; un enlace vacío o `javascript:` no muestra botón.
 - [ ] **AC-03** Las rutas no figuran en `openapi.json` y la landing enlaza a `/qa`.
