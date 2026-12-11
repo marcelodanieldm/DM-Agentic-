@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `fiat_webhook` |
-| Versión | 1.1.0 |
+| Versión | 1.2.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | `specs/00-core-gateway.spec.md` |
 | Origen | Migración de `POST /webhooks/payment` de `agentic_gateway_starter.py` |
@@ -19,6 +19,8 @@
 **Ubicación.** Forma parte de la capa de cobro del Core Gateway, no de `/src/modules`: da de alta créditos.
 
 **Cambios en 1.1.0.** La API key ya no la genera el gateway: es la *license key* que Lemon Squeezy emite y le muestra al comprador en el recibo. Con eso el comprador recibe su clave sin necesidad de un proveedor de email. Los créditos se otorgan con el evento `license_key_created`; `order_created` y `subscription_created` dejan de otorgarlos (Lemon Squeezy envía ambos para una misma suscripción, lo que duplicaba el alta).
+
+**Cambios en 1.2.0.** El email de entrega de Crossmint pasa al inglés, con el texto en español debajo (4.7, spec 06).
 
 **Configuración que requiere en Lemon Squeezy.** El producto debe tener activada la generación de license keys, y el webhook debe estar suscrito al evento `license_key_created`.
 
@@ -113,9 +115,25 @@ Se usa cuando el request trae el header `svix-signature`. El handler de Lemon Sq
 3. `svix-timestamp` debe ser entero y estar a no más de 300 s de la hora del servidor (en ambos sentidos). Si no → `401`.
 4. Calcular `HMAC-SHA256(clave, "{svix-id}.{svix-timestamp}." + cuerpo_crudo)`, con `clave` = base64 decodificado de `CROSSMINT_WEBHOOK_SECRET` sin el prefijo `whsec_`. Comparar en tiempo constante con cada `v1,<base64>` de `svix-signature` (separadas por espacios; basta una coincidencia). Si ninguna coincide → `401`.
 5. Cuerpo JSON objeto, si no → `400 invalid_payload`.
-6. Responder `200` con `procesado: false` y `event` = campo `type`. **No da de alta API keys todavía**: el mapeo de créditos depende del payload real del evento de pago de Crossmint, que está pendiente de confirmar. Crossmint reintenta si no recibe 2xx en 15 s.
+6. Si `type` no es `orders.payment.succeeded`, o `data.payment.status` no es `completed` → `200` con `procesado: false` y `event` = `type`. Crossmint reintenta si no recibe 2xx en 15 s.
+7. Si `data.orderId` ya está en `fiat_orders` → `200` con `procesado: false` (reintento ya atendido).
+8. Si `data.payment.receiptEmail` no es un email válido → `200` con `procesado: false` y se registra un warning sin datos personales. No hay a quién entregar la clave, así que no se crean créditos.
+9. Si `RESEND_API_KEY` está vacío → `503 webhook_not_configured`.
+10. Derivar la clave: `sk_live_` + 32 hex de `HMAC-SHA256(CROSSMINT_WEBHOOK_SECRET codificado en UTF-8, "dm-agentic-key:" + orderId)`. Es determinista: un reintento produce la misma clave. Ver 4.7.
+11. Enviar el email (sección 4.7). Si falla o supera el timeout → `503 upstream_unavailable`, sin persistir nada.
+12. Con el email aceptado, en una sola transacción: insertar la clave en `api_keys` (`provider="crossmint"`, `creditos=1000`, `cliente` = email del comprador) y `orderId` en `fiat_orders`.
+13. Responder `200` con `procesado: true`, `event`, `creditos: 1000` y `entrega: "Clave enviada por email al comprador."`. Ni el email ni la clave aparecen en la respuesta.
 
-Limitación abierta: hasta completar el paso 6, un pago confirmado en Crossmint no genera créditos automáticamente.
+### 4.7 Entrega por email (Resend)
+
+- `POST https://api.resend.com/emails`, con `Authorization: Bearer <RESEND_API_KEY>` y header `Idempotency-Key: <orderId>`.
+- Remitente: `EMAIL_FROM` (default `DM Agentic <no-reply@dmglobal.tech>`). El dominio debe estar verificado en Resend.
+- Destinatario: `data.payment.receiptEmail`. Asunto fijo en inglés: `Your DM Agentic API key`. Cuerpo de texto plano con la clave y el saldo (1000 créditos), primero en inglés y debajo en español (desde 1.2.0, spec 06).
+- Timeout: `min(external_timeout_seconds, 5.0)`. Cualquier error HTTP o timeout → `UpstreamUnavailableError` (503).
+- La clave y el email no se escriben en logs.
+- Por la clave derivada, un reintento tras un fallo de base de datos reenvía la misma clave, y Resend deduplica el envío por `Idempotency-Key`.
+
+Tabla nueva `fiat_orders(order_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, created_at TEXT NOT NULL)`.
 
 ## 5. Matriz de Errores HTTP
 
@@ -126,7 +144,8 @@ Limitación abierta: hasta completar el paso 6, un pago confirmado en Crossmint 
 | `402` | — | Nunca. |
 | `422` | — | Nunca: el cuerpo no se valida con un modelo. |
 | `429` | — | Nunca: sin rate-limit. |
-| `503` | `webhook_not_configured` | `LEMON_SQUEEZY_WEBHOOK_SECRET` vacío (firma Lemon Squeezy) o `CROSSMINT_WEBHOOK_SECRET` vacío (firma Svix). |
+| `503` | `webhook_not_configured` | `LEMON_SQUEEZY_WEBHOOK_SECRET` vacío (firma Lemon Squeezy), `CROSSMINT_WEBHOOK_SECRET` vacío (firma Svix) o `RESEND_API_KEY` vacío (pago Crossmint completado). |
+| `503` | `upstream_unavailable` | Resend no responde, responde error o supera el timeout. Nada se persiste; Crossmint reintenta. |
 
 Los errores usan `ErrorResponse` de la spec 00.
 

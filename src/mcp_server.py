@@ -48,8 +48,8 @@ from src.schemas.travel_bridge import TravelSearchRequest
 
 SERVER_NAME = "dm-agentic-hub"
 SERVER_DESCRIPTION = (
-    "Herramientas de riesgo, datos económicos y turismo para agentes IA. Pago por llamada en USDC (x402) "
-    "o con créditos prepagos (X-API-Key)."
+    "Risk, economic data and travel tools for AI agents. Pay per call in USDC (x402) "
+    "or with prepaid credits (X-API-Key)."
 )
 X402_NETWORKS: tuple[Network, ...] = ("base", "solana")
 MAX_BODY_BYTES: Final = 262_144
@@ -57,9 +57,9 @@ INTERNAL_BASE_URL: Final = "http://mcp.internal"
 INNER_REQUEST_TIMEOUT: Final = httpx.Timeout(5.0)
 FORWARDED_HEADERS: Final = ("x-api-key", "x-payment-tx")
 MCP_INSTRUCTIONS: Final = (
-    "Autentique cada tools/call con el header HTTP X-API-Key (créditos prepagos) o con "
-    "X-Payment-Tx: <network>:<tx_ref> (pago x402 en USDC; redes base o solana). Sin credenciales, "
-    "la herramienta responde isError con http_status 402 y las instrucciones de pago."
+    "Authenticate each tools/call with the HTTP header X-API-Key (prepaid credits) or with "
+    "X-Payment-Tx: <network>:<tx_ref> (x402 payment in USDC; networks base or solana). Without credentials, "
+    "the tool returns isError with http_status 402 and the payment instructions."
 )
 
 
@@ -76,8 +76,8 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         name="scan_pre_trade_risk",
         description=(
-            "Escanea un token de Base o Solana con GoPlus Security y devuelve un veredicto "
-            "SAFE, CAUTION o REJECT con las banderas de riesgo detectadas."
+            "Scans a Base or Solana token with GoPlus Security and returns a SAFE, CAUTION or REJECT "
+            "verdict with the risk flags found."
         ),
         endpoint="/v1/pre-trade",
         request_model=PreTradeRequest,
@@ -85,9 +85,9 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         name="audit_llm_response",
         description=(
-            "Audita si la respuesta de un agente está respaldada por su contexto fuente y libre de datos "
-            "sensibles (emails, tarjetas, claves privadas, documentos fiscales). Devuelve approved, "
-            "faithfulness_score y las invenciones detectadas."
+            "Audits whether an agent's answer is supported by its source context and free of sensitive data "
+            "(emails, cards, private keys, IBANs, tax and ID numbers). Returns approved, faithfulness_score "
+            "and the unsupported claims found."
         ),
         endpoint="/v1/audit-llm",
         request_model=AuditLLMRequest,
@@ -95,8 +95,8 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         name="get_latam_fx_oracle",
         description=(
-            "Devuelve la tasa oficial del dólar, la tasa cripto, la brecha porcentual y una señal de arbitraje "
-            "para Argentina, Brasil o México."
+            "Returns the official US dollar rate, the crypto rate, the percentage spread and an arbitrage signal "
+            "for Argentina, Brazil or Mexico."
         ),
         endpoint="/v1/oracle-latam",
         request_model=OracleLatamQuery,
@@ -105,8 +105,8 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         name="adapt_tourism_for_china",
         description=(
-            "Adapta una experiencia turística al mercado chino: título y ficha para Xiaohongshu en chino "
-            "simplificado y precio de venta sugerido en yuanes."
+            "Adapts a travel experience for the Chinese market: Xiaohongshu title and listing in Simplified "
+            "Chinese and a suggested retail price in yuan."
         ),
         endpoint="/v1/tourism/china-adapt",
         request_model=ChinaAdaptRequest,
@@ -114,8 +114,8 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ToolDefinition(
         name="search_china_ready_travel",
         description=(
-            "Devuelve un catálogo fijo de paquetes turísticos con título en mandarín o español y medios de pago "
-            "Alipay y WeChat Pay. Consulta gratuita."
+            "Returns a fixed catalog of travel packages with titles in Mandarin, English or Spanish and the "
+            "payment methods each accepts, including Alipay and WeChat Pay. Free to call."
         ),
         endpoint="/v1/travel-bridge",
         request_model=TravelSearchRequest,
@@ -131,8 +131,8 @@ def _input_schema(model: type[BaseModel]) -> dict[str, Any]:
 
 def _price_suffix(price: RoutePrice) -> str:
     if price.is_free:
-        return "Gratis."
-    return f"Precio: {price.usdc:f} USDC por llamada (x402) o {price.credits} créditos."
+        return "Free."
+    return f"Price: {price.usdc:f} USDC per call (x402) or {price.credits} credits."
 
 
 def build_tools() -> list[McpTool]:
@@ -157,7 +157,7 @@ def build_tools() -> list[McpTool]:
 router = APIRouter(tags=["MCP"])
 
 
-@router.get("/mcp/tools", response_model=McpToolsResponse, summary="Manifiesto de herramientas para agentes")
+@router.get("/mcp/tools", response_model=McpToolsResponse, summary="Tool manifest for agents")
 async def list_tools() -> McpToolsResponse:
     return McpToolsResponse(server_name=SERVER_NAME, tools=build_tools())
 
@@ -257,16 +257,16 @@ async def _call_tool(request: Request, definition: ToolDefinition, arguments: di
 
 async def _tools_call(request: Request, request_id: JsonRpcId, params: Any) -> Response:
     if not isinstance(params, dict):
-        return _rpc_error(200, -32602, "params debe ser un objeto.", request_id)
+        return _rpc_error(200, -32602, "params must be an object.", request_id)
     name = params.get("name")
     if not isinstance(name, str):
-        return _rpc_error(200, -32602, "name debe ser texto.", request_id)
+        return _rpc_error(200, -32602, "name must be a string.", request_id)
     definition = _TOOLS_BY_NAME.get(name)
     if definition is None:
-        return _rpc_error(200, -32602, f"Herramienta desconocida: {name}.", request_id)
+        return _rpc_error(200, -32602, f"Unknown tool: {name}.", request_id)
     arguments = params.get("arguments", {})
     if not isinstance(arguments, dict):
-        return _rpc_error(200, -32602, "arguments debe ser un objeto.", request_id)
+        return _rpc_error(200, -32602, "arguments must be an object.", request_id)
     return _rpc_result(request_id, await _call_tool(request, definition, arguments))
 
 
@@ -279,37 +279,37 @@ async def _dispatch(request: Request, method: str, request_id: JsonRpcId, params
         return _rpc_result(request_id, ToolsListResult(tools=_tool_descriptors()))
     if method == "tools/call":
         return await _tools_call(request, request_id, params)
-    return _rpc_error(200, -32601, f"Método no soportado: {method}.", request_id)
+    return _rpc_error(200, -32601, f"Method not supported: {method}.", request_id)
 
 
 @router.post("/mcp", include_in_schema=False)
 async def handle_mcp(request: Request) -> Response:
     if _origin_forbidden(request):
-        return _rpc_error(403, -32600, "Origin no permitido.")
+        return _rpc_error(403, -32600, "Origin not allowed.")
     protocol_version = request.headers.get("mcp-protocol-version")
     if protocol_version is not None and protocol_version != MCP_PROTOCOL_VERSION:
-        return _rpc_error(400, -32600, f"Versión de protocolo no soportada: {protocol_version}.")
+        return _rpc_error(400, -32600, f"Unsupported protocol version: {protocol_version}.")
     body = await _read_limited_body(request)
     if body is None:
-        return _rpc_error(413, -32600, f"El cuerpo supera {MAX_BODY_BYTES} bytes.")
+        return _rpc_error(413, -32600, f"The body exceeds {MAX_BODY_BYTES} bytes.")
     try:
         message = json.loads(body)
     except (ValueError, RecursionError):
-        return _rpc_error(400, -32700, "El cuerpo no es JSON válido.")
+        return _rpc_error(400, -32700, "The body is not valid JSON.")
     if not isinstance(message, dict) or message.get("jsonrpc") != JSONRPC_VERSION:
-        return _rpc_error(400, -32600, "Se requiere un único mensaje JSON-RPC 2.0.")
+        return _rpc_error(400, -32600, "A single JSON-RPC 2.0 message is required.")
     if "method" not in message:
         if "result" in message or "error" in message:
             return Response(status_code=202)
-        return _rpc_error(400, -32600, "Falta method.")
+        return _rpc_error(400, -32600, "Missing method.")
     method = message["method"]
     if not isinstance(method, str):
-        return _rpc_error(400, -32600, "method debe ser texto.")
+        return _rpc_error(400, -32600, "method must be a string.")
     if "id" not in message:
         return Response(status_code=202)
     request_id = message["id"]
     if isinstance(request_id, bool) or not isinstance(request_id, (str, int)):
-        return _rpc_error(400, -32600, "id debe ser texto o entero.")
+        return _rpc_error(400, -32600, "id must be a string or an integer.")
     return await _dispatch(request, method, request_id, message.get("params", {}))
 
 

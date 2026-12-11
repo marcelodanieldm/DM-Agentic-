@@ -17,24 +17,24 @@ from src.services.pre_trade_service import scan_token
 
 ROUTE = "/v1/pre-trade"
 
-router = APIRouter(tags=["Verticales"])
+router = APIRouter(tags=["Services"])
 
 
 @router.post(
     ROUTE,
     response_model=PreTradeResponse,
-    summary="Escáner Pre-Trade de tokens (Base y Solana)",
+    summary="Pre-trade token risk scanner (Base and Solana)",
     description=(
-        "Consulta GoPlus Security y devuelve un veredicto determinista SAFE, CAUTION o REJECT. "
-        "Cuesta 0.10 USDC vía x402 (`X-Payment-Tx`) o 2 créditos (`X-API-Key`). "
-        "Solo se cobra si la respuesta es 200."
+        "Queries GoPlus Security and returns a deterministic SAFE, CAUTION or REJECT verdict. "
+        "Costs 0.10 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). "
+        "You are charged only when the response is 200."
     ),
     responses={
-        401: {"model": ErrorResponse, "description": "API key desconocida."},
-        402: {"model": PaymentRequiredResponse, "description": "Falta el pago, es inválido o no hay créditos."},
-        404: {"model": ErrorResponse, "description": "GoPlus no tiene datos del token. No se cobra."},
-        429: {"model": ErrorResponse, "description": "Límite de peticiones excedido."},
-        503: {"model": ErrorResponse, "description": "GoPlus o el nodo RPC no respondieron. No se cobra."},
+        401: {"model": ErrorResponse, "description": "Unknown API key."},
+        402: {"model": PaymentRequiredResponse, "description": "Payment missing or invalid, or not enough credits."},
+        404: {"model": ErrorResponse, "description": "GoPlus has no data for the token. Not charged."},
+        429: {"model": ErrorResponse, "description": "Rate limit exceeded."},
+        503: {"model": ErrorResponse, "description": "GoPlus or the RPC node did not respond. Not charged."},
     },
 )
 async def pre_trade(

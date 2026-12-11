@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -39,6 +40,22 @@ class Settings(BaseSettings):
     binance_spot_base_url: str = "https://data-api.binance.vision"
     lemon_squeezy_webhook_secret: SecretStr = SecretStr("")
     crossmint_webhook_secret: SecretStr = SecretStr("")
+    resend_api_key: SecretStr = SecretStr("")
+    email_from: str = "DM Agentic <no-reply@dmglobal.tech>"
+    credits_checkout_url: str = ""
+    credits_pack_price_usd: Decimal = Field(default=Decimal("0"), ge=0)
+
+    @field_validator("credits_pack_price_usd", mode="before")
+    @classmethod
+    def _empty_price_is_zero(cls, value: object) -> object:
+        # deploy.yml pasa la variable vacía si no está definida en GitHub.
+        return "0" if isinstance(value, str) and not value.strip() else value
+
+    @property
+    def checkout_url(self) -> str | None:
+        """URL de compra de créditos, solo si es https (specs/07-landing-and-checkout.spec.md)."""
+        url = self.credits_checkout_url
+        return url if url.startswith("https://") and len(url) > len("https://") else None
 
 
 @lru_cache

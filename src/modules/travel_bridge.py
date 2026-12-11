@@ -16,25 +16,25 @@ from src.services.travel_bridge_service import SETTLEMENT_NOTE, list_packages
 
 ROUTE = "/v1/travel-bridge"
 
-router = APIRouter(tags=["Verticales"])
+router = APIRouter(tags=["Services"])
 
 
 @router.post(
     ROUTE,
     response_model=TravelSearchResponse,
-    summary="Catálogo turístico con títulos en mandarín",
+    summary="Travel catalog with titles in Mandarin, English or Spanish",
     description=(
-        "Devuelve un catálogo fijo de paquetes turísticos con título en mandarín o español. "
-        "Consulta gratuita: no requiere `X-Payment-Tx` ni `X-API-Key`."
+        "Returns a fixed catalog of travel packages with titles in Mandarin, English or Spanish. "
+        "Free to call: needs neither `X-Payment-Tx` nor `X-API-Key`."
     ),
-    responses={429: {"model": ErrorResponse, "description": "Límite de peticiones excedido."}},
+    responses={429: {"model": ErrorResponse, "description": "Rate limit exceeded."}},
 )
 async def travel_bridge(
     payload: TravelSearchRequest,
     _payment: Annotated[PaymentContext, Depends(verify_payment_or_credits)],
 ) -> TravelSearchResponse:
     return TravelSearchResponse(
-        consulta=payload,
-        resultados=list_packages(payload.idioma_salida),
-        nota_liquidacion=SETTLEMENT_NOTE,
+        query=payload,
+        results=list_packages(payload.output_language),
+        settlement_note=SETTLEMENT_NOTE,
     )

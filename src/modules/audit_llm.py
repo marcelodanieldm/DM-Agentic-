@@ -17,7 +17,7 @@ from src.services.audit_llm_service import APPROVAL_THRESHOLD, PII_FLAG, contain
 
 ROUTE = "/v1/audit-llm"
 
-router = APIRouter(tags=["Verticales"])
+router = APIRouter(tags=["Services"])
 
 
 def _elapsed_ms(started: float) -> int:
@@ -27,17 +27,17 @@ def _elapsed_ms(started: float) -> int:
 @router.post(
     ROUTE,
     response_model=AuditLLMResponse,
-    summary="Auditor de alucinaciones y guardrails",
+    summary="Hallucination and guardrail auditor",
     description=(
-        "Evalúa si la respuesta de un agente está respaldada por su contexto fuente y libre de datos sensibles. "
-        "Cuesta 0.03 USDC vía x402 (`X-Payment-Tx`) o 1 crédito (`X-API-Key`). "
-        "Solo se cobra si la respuesta es 200."
+        "Checks whether an agent's answer is supported by its source context and free of sensitive data. "
+        "Costs 0.03 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). "
+        "You are charged only when the response is 200."
     ),
     responses={
-        401: {"model": ErrorResponse, "description": "API key desconocida."},
-        402: {"model": PaymentRequiredResponse, "description": "Falta el pago, es inválido o no hay créditos."},
-        429: {"model": ErrorResponse, "description": "Límite de peticiones excedido."},
-        503: {"model": ErrorResponse, "description": "Gemini o el nodo RPC no respondieron. No se cobra."},
+        401: {"model": ErrorResponse, "description": "Unknown API key."},
+        402: {"model": PaymentRequiredResponse, "description": "Payment missing or invalid, or not enough credits."},
+        429: {"model": ErrorResponse, "description": "Rate limit exceeded."},
+        503: {"model": ErrorResponse, "description": "Gemini or the RPC node did not respond. Not charged."},
     },
 )
 async def audit_llm(

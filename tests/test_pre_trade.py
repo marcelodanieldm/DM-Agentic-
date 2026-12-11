@@ -807,8 +807,8 @@ async def test_pt18_mcp_manifest_exposes_scan_tool(client: httpx.AsyncClient) ->
     tools = {tool["name"]: tool for tool in response.json()["tools"]}
     tool = tools["scan_pre_trade_risk"]
     assert tool["description"] == (
-        "Escanea un token de Base o Solana con GoPlus Security y devuelve un veredicto "
-        "SAFE, CAUTION o REJECT con las banderas de riesgo detectadas."
+        "Scans a Base or Solana token with GoPlus Security and returns a SAFE, CAUTION or REJECT "
+        "verdict with the risk flags found."
     )
     assert tool["method"] == "POST"
     assert tool["endpoint"] == ROUTE
@@ -832,7 +832,7 @@ async def test_pt19_llms_txt_documents_the_endpoint(client: httpx.AsyncClient) -
     for fragment in (
         "POST /v1/pre-trade",
         "0.10 USDC",
-        "2 créditos",
+        "2 credits",
         "X-Payment-Tx",
         "X-API-Key",
         "base",

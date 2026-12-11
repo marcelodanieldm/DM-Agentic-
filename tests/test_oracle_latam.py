@@ -551,7 +551,7 @@ async def test_or15_discovery(client: httpx.AsyncClient) -> None:
     for fragment in (
         "GET /v1/oracle-latam",
         "0.15 USDC",
-        "3 créditos",
+        "3 credits",
         "get_latam_fx_oracle",
         "country=",
         "data_signature_hash",

@@ -33,8 +33,11 @@ Endpoint de baja latencia (<800ms) que evalúa si la respuesta generada por un a
 - [ ] Detectar fuga de clave privada o tarjeta en `generated_response` sin llamar al LLM externo y devolver `approved: false`.
 - [ ] Simular respuesta de Gemini con `faithfulness_score: 0.45` y verificar `approved: false`.
 - [ ] Simular timeout de Gemini y verificar HTTP `503` sin descuento de créditos.
+- [ ] Detectar un IBAN válido (con y sin espacios), un DNI y un NIE válidos; no marcar los que tienen el control incorrecto.
 
 ## 6. Aclaraciones de implementación (agregadas por el agente, 2026-12-05)
+
+**Cambios en 1.1.0 (2026-12-10).** Se agregan IBAN, DNI/NIF y NIE a la capa determinista (6.2) y `hallucination_flags` en inglés (6.3), por la spec 06.
 
 Las secciones 1 a 5 son el texto original. Estas aclaraciones resuelven lo que ese texto no definía; se propusieron al usuario antes de implementar.
 
@@ -56,6 +59,9 @@ Se evalúa solo `generated_response`, y solo si `strict_pii_check` es `true`.
 | CPF (Brasil) | Formato `000.000.000-00`. |
 | RFC (México) | 3 o 4 letras mayúsculas, 6 dígitos y 3 caracteres alfanuméricos en mayúsculas. |
 | SSN (EE. UU.) | Formato `000-00-0000`. |
+| IBAN (desde 1.1.0) | Código de país de 2 letras mayúsculas, 2 dígitos de control y el resto alfanumérico en mayúsculas, con o sin espacios cada 4 caracteres. El largo total debe ser el del país según el registro IBAN (tabla en `audit_llm_service.py`) y debe pasar el control módulo 97. |
+| DNI/NIF (España, desde 1.1.0) | 8 dígitos y una letra de control válida (algoritmo módulo 23), con guion o espacio opcional antes de la letra. |
+| NIE (España, desde 1.1.0) | `X`, `Y` o `Z`, 7 dígitos y una letra de control válida (la inicial vale 0, 1 o 2), con guion o espacio opcional antes de la letra. |
 
 Si se detecta PII no se llama a Gemini y la respuesta es `200` con `approved = false`, `pii_detected = true`, `faithfulness_score = 0.0` y `hallucination_flags = ["pii_detected"]`. Se cobra como cualquier respuesta `200`.
 
@@ -64,6 +70,7 @@ El análisis debe ser lineal en el largo del texto: un `generated_response` de 4
 ### 6.3 Capa semántica
 - Gemini debe devolver un objeto JSON con `faithfulness_score` (número finito) y `hallucination_flags` (lista de textos; ausente o `null` equivale a lista vacía). Cualquier otra forma es un fallo de la fuente: `503` sin cobro.
 - `faithfulness_score` se recorta al rango [0, 1] y se redondea a 2 decimales. `approved` se calcula sobre el valor redondeado.
+- El texto auditado puede estar en cualquier idioma. Desde 1.1.0 la instrucción de sistema pide a Gemini que escriba `hallucination_flags` en inglés (spec 06).
 - `hallucination_flags`: se recortan los espacios, se descartan los vacíos, cada uno se trunca a 200 caracteres y se devuelven como máximo 10.
 - `latency_ms` es la duración total de la auditoría, mayor o igual que 0.
 
@@ -82,6 +89,7 @@ El análisis debe ser lineal en el largo del texto: un `generated_response` de 4
 
 ### 6.6 Limitaciones conocidas
 - Un hash de transacción tiene la misma forma que una clave privada (`0x` + 64 hexadecimales): una respuesta que cite una transacción se rechaza por PII.
+- No se detectan otros documentos nacionales europeos (por ejemplo, el codice fiscale italiano o el NINO británico) ni números de teléfono.
 - El patrón de RFC coincide con cualquier código de 12 o 13 caracteres con esa forma (por ejemplo `ABCD123456XYZ`), aunque no sea un documento fiscal.
 - Medición con Gemini real del 2026-12-05 (8 auditorías): 7 respondieron entre 0.9 y 2.8 s y 1 superó el timeout de 3.5 s (`503` sin cobro).
 - Un juez LLM puede ser manipulado por texto adversario en los campos auditados. Las instrucciones de sistema separadas y la validación estricta de la salida lo mitigan, no lo eliminan.

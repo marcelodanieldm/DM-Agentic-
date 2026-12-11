@@ -102,11 +102,11 @@ async def test_tools_list_matches_manifest_and_has_strict_schemas(client: httpx.
     assert {tool["name"] for tool in listed} == {tool["name"] for tool in manifest}
     for tool in listed:
         assert tool["inputSchema"]["additionalProperties"] is False, tool["name"]
-        assert tool["description"].endswith("Gratis.") or "Precio: " in tool["description"], tool["name"]
+        assert tool["description"].endswith("Free.") or "Price: " in tool["description"], tool["name"]
     paid = next(tool for tool in listed if tool["name"] == ORACLE_TOOL)
-    assert paid["description"].endswith("Precio: 0.15 USDC por llamada (x402) o 3 créditos.")
+    assert paid["description"].endswith("Price: 0.15 USDC per call (x402) or 3 credits.")
     free = next(tool for tool in listed if tool["name"] == FREE_TOOL)
-    assert free["description"].endswith("Gratis.")
+    assert free["description"].endswith("Free.")
 
 
 # M-06
@@ -193,9 +193,9 @@ async def test_get_tool_sends_arguments_as_query_params(
 
 # M-11
 async def test_free_tool_works_without_any_header(client: httpx.AsyncClient) -> None:
-    result = tool_result(await rpc(client, call(FREE_TOOL, {"destino": "Patagonia"})))
+    result = tool_result(await rpc(client, call(FREE_TOOL, {"destination": "Patagonia"})))
     assert result["isError"] is False
-    assert tool_text(result)["consulta"]["destino"] == "Patagonia"
+    assert tool_text(result)["query"]["destination"] == "Patagonia"
 
 
 # M-12
@@ -373,7 +373,7 @@ async def test_api_key_and_payment_proof_never_reach_logs(
 # M-21
 async def test_well_known_card_matches_pricing(client: httpx.AsyncClient) -> None:
     card = (await client.get("/.well-known/mcp.json")).json()
-    assert card["version"] == "1.3.0"
+    assert card["version"] == "1.5.0"
     assert card["transport"] == "streamable-http"
     assert card["protocol_version"] == PROTOCOL
     assert card["endpoint"].endswith("/mcp")

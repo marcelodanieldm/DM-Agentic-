@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `core_gateway` |
-| Versión | 1.3.0 |
+| Versión | 1.5.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Archivos | `src/config.py`, `src/errors.py`, `src/ledger.py`, `src/gateway.py`, `src/mcp_server.py`, `src/schemas/gateway.py`, `src/schemas/mcp.py`, `src/services/x402_service.py` |
 | Pruebas | `tests/test_gateway.py`, `tests/test_mcp_server.py` |
@@ -23,6 +23,10 @@
 **Cambios en 1.2.0.** Precios y rutas de las specs `02-module-guardrails`, `03-module-oracle-latam` y `04-module-tourism-esports` (2.2); el manifiesto MCP informa el método HTTP de cada herramienta (3.5); nuevas URLs de fuentes y modelo de Gemini por defecto (3.1); se elimina la tabla `auditorias_llm`, que la spec 02 nueva no usa.
 
 **Cambios en 1.3.0.** Fusión con la propuesta "SPEC-00: Core Gateway Hub & Spoke" del usuario (2026-12-05). Se incorporan `GET /health` (2.1, 3.7), la desactivación de API keys con `is_active` (4.1, 4.3, 4.4), el timeout de 4 s para los nodos RPC (4.2) y el servidor MCP real en `POST /mcp` con `GET /.well-known/mcp.json` (sección 7). La sección 8 registra qué partes de la propuesta no se adoptaron y por qué.
+
+**Cambios en 1.4.0.** La capa pública pasa al inglés según `specs/06-public-language.spec.md`: mensajes de error (tabla en la spec 06, sección 3), descripciones MCP, OpenAPI y `llms.txt`. Rutas, códigos `error`, precios y formato de pago no cambian. `SERVICE_VERSION` = `1.4.0`.
+
+**Cambios en 1.5.0.** `GET /` devuelve la página de venta a los navegadores y `PaymentRequiredResponse` suma `checkout_url`, según `specs/07-landing-and-checkout.spec.md`. `SERVICE_VERSION` = `1.5.0`.
 
 ## 2. Interfaz HTTP & Monetización Dual
 
@@ -125,7 +129,7 @@ Ningún secreto tiene valor por defecto en el código. No existen API keys de de
 ### 3.3 `ErrorResponse`
 
 ```json
-{"error": "upstream_unavailable", "message": "La fuente externa no respondió.", "request_id": "5d0c9f6e2b7a4c1d8e3f0a9b6c5d4e3f"}
+{"error": "upstream_unavailable", "message": "The external source did not respond. Nothing was charged; try again.", "request_id": "5d0c9f6e2b7a4c1d8e3f0a9b6c5d4e3f"}
 ```
 
 ### 3.4 `PaymentRequiredResponse` (extiende `ErrorResponse`)
@@ -135,7 +139,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 ```json
 {
   "error": "payment_required",
-  "message": "Pague en USDC y reenvíe con X-Payment-Tx, o use X-API-Key.",
+  "message": "Pay in USDC and retry with X-Payment-Tx, or use X-API-Key.",
   "request_id": "5d0c9f6e2b7a4c1d8e3f0a9b6c5d4e3f",
   "protocol": "x402",
   "currency": "USDC",
@@ -181,7 +185,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 {
   "status": "online",
   "service": "DM Agentic Hub",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "timestamp": "2026-12-05T01:00:00Z",
   "endpoints": [{"path": "/v1/pre-trade", "price_usdc": "0.10", "credits": 2}],
   "mcp_manifest": "/mcp/tools",
@@ -192,7 +196,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 ### 3.7 `LivenessResponse` (`GET /health`)
 
 ```json
-{"status": "ok", "version": "1.3.0"}
+{"status": "ok", "version": "1.5.0"}
 ```
 
 Ejecuta una consulta trivial contra SQLite. Si la base no responde, la respuesta es `503 database_unavailable` con `ErrorResponse`. No consulta fuentes externas.
@@ -404,7 +408,7 @@ Documento de descubrimiento. Su formato es propio del Hub: no existe un estánda
 {
   "name": "dm-agentic-hub",
   "title": "DM Agentic Hub",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "description": "…",
   "protocol_version": "2025-06-18",
   "transport": "streamable-http",

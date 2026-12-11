@@ -6,12 +6,14 @@ import base64
 import hashlib
 import hmac
 import json
+import sqlite3
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 
 import httpx
 import pytest
+import respx
 from fastapi import FastAPI
 
 from tests import helpers
@@ -153,6 +155,180 @@ async def test_cm09_unconfigured_crossmint_secret_returns_503(app_factory: Calla
 
     assert response.status_code == 503
     assert response.json()["error"] == "webhook_not_configured"
+    assert helpers.api_key_rows(db_path) == []
+
+
+RESEND_URL = "https://api.resend.com/emails"
+RESEND_KEY = "re_test_0123456789abcdef"
+BUYER_EMAIL = "comprador@example.com"
+ORDER_ID = "ord_01HZX3CM"
+
+
+def order_event(
+    *,
+    event_type: str = "orders.payment.succeeded",
+    order_id: str = ORDER_ID,
+    status: str = "completed",
+    email: str | None = BUYER_EMAIL,
+) -> dict[str, object]:
+    payment: dict[str, object] = {"status": status, "received": {"amount": "19.00", "currency": "USD"}}
+    if email is not None:
+        payment["receiptEmail"] = email
+    return {"type": event_type, "data": {"orderId": order_id, "phase": "payment", "payment": payment}}
+
+
+@dataclass
+class OrderHook:
+    http: httpx.AsyncClient
+    db_path: str
+
+    async def send(self, event: dict[str, object]) -> httpx.Response:
+        body = json.dumps(event).encode("utf-8")
+        return await self.http.post(ROUTE, content=body, headers={"content-type": "application/json", **svix_sign(body)})
+
+
+@pytest.fixture
+async def order_hook(app_factory: Callable[..., FastAPI], db_path: str, upstream: respx.MockRouter) -> AsyncIterator[OrderHook]:
+    application = app_factory(
+        lemon_squeezy_webhook_secret=LS_SECRET,
+        crossmint_webhook_secret=CROSSMINT_SECRET,
+        resend_api_key=RESEND_KEY,
+    )
+    async with make_client(application) as http:
+        yield OrderHook(http=http, db_path=db_path)
+
+
+def mock_resend(upstream: respx.MockRouter, *, status: int = 200) -> respx.Route:
+    return upstream.post(RESEND_URL).mock(return_value=httpx.Response(status, json={"id": "email_1"}))
+
+
+def fiat_order_rows(db_path: str) -> list[tuple[str, str]]:
+    with sqlite3.connect(db_path) as db:
+        return db.execute("SELECT order_id, key_hash FROM fiat_orders").fetchall()
+
+
+async def test_cm11_completed_payment_emails_key_and_credits_1000(order_hook: OrderHook, upstream: respx.MockRouter) -> None:
+    route = mock_resend(upstream)
+
+    response = await order_hook.send(order_event())
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "recibido": True,
+        "procesado": True,
+        "event": "orders.payment.succeeded",
+        "creditos": 1000,
+        "entrega": "Clave enviada por email al comprador.",
+    }
+    rows = helpers.api_key_rows(order_hook.db_path)
+    assert len(rows) == 1
+    assert rows[0]["credits"] == 1000
+    assert rows[0]["client"] == BUYER_EMAIL
+    assert rows[0]["provider"] == "crossmint"
+
+    assert route.call_count == 1
+    sent = route.calls.last.request
+    assert sent.headers["authorization"] == f"Bearer {RESEND_KEY}"
+    assert sent.headers["idempotency-key"] == ORDER_ID
+    email = json.loads(sent.content)
+    assert email["to"] == [BUYER_EMAIL]
+    key = next(token for token in email["text"].split() if token.startswith("sk_live_"))
+    assert hashlib.sha256(key.encode("utf-8")).hexdigest() == rows[0]["key_hash"]
+    # Spec 06, L-05: inglés primero, español debajo.
+    assert email["subject"] == "Your DM Agentic API key"
+    assert email["text"].index("Your API key:") < email["text"].index("Tu API key:")
+    assert "Credits included: 1000" in email["text"]
+    assert fiat_order_rows(order_hook.db_path) == [(ORDER_ID, rows[0]["key_hash"])]
+
+
+async def test_cm12_resend_server_error_returns_503_and_writes_nothing(order_hook: OrderHook, upstream: respx.MockRouter) -> None:
+    mock_resend(upstream, status=500)
+
+    response = await order_hook.send(order_event())
+
+    assert response.status_code == 503
+    assert response.json()["error"] == "upstream_unavailable"
+    assert helpers.api_key_rows(order_hook.db_path) == []
+    assert fiat_order_rows(order_hook.db_path) == []
+
+
+async def test_cm13_resend_timeout_returns_503_and_writes_nothing(order_hook: OrderHook, upstream: respx.MockRouter) -> None:
+    upstream.post(RESEND_URL).mock(side_effect=httpx.ReadTimeout("sin respuesta"))
+
+    response = await order_hook.send(order_event())
+
+    assert response.status_code == 503
+    assert response.json()["error"] == "upstream_unavailable"
+    assert helpers.api_key_rows(order_hook.db_path) == []
+    assert fiat_order_rows(order_hook.db_path) == []
+
+
+async def test_cm14_retry_of_same_order_does_not_credit_twice(order_hook: OrderHook, upstream: respx.MockRouter) -> None:
+    route = mock_resend(upstream)
+
+    first = await order_hook.send(order_event())
+    second = await order_hook.send(order_event())
+
+    assert first.json()["procesado"] is True
+    assert second.status_code == 200
+    assert second.json()["procesado"] is False
+    assert len(helpers.api_key_rows(order_hook.db_path)) == 1
+    assert helpers.api_key_rows(order_hook.db_path)[0]["credits"] == 1000
+    assert route.call_count == 1
+
+
+async def test_cm15_pending_payment_is_ignored(order_hook: OrderHook, upstream: respx.MockRouter) -> None:
+    route = mock_resend(upstream)
+
+    response = await order_hook.send(order_event(status="pending"))
+
+    assert response.status_code == 200
+    assert response.json()["procesado"] is False
+    assert route.call_count == 0
+    assert helpers.api_key_rows(order_hook.db_path) == []
+
+
+async def test_cm16_payment_failed_event_is_ignored(order_hook: OrderHook, upstream: respx.MockRouter) -> None:
+    route = mock_resend(upstream)
+
+    response = await order_hook.send(order_event(event_type="orders.payment.failed"))
+
+    assert response.json()["procesado"] is False
+    assert route.call_count == 0
+    assert helpers.api_key_rows(order_hook.db_path) == []
+
+
+async def test_cm17_missing_receipt_email_is_ignored_without_credits(order_hook: OrderHook, upstream: respx.MockRouter) -> None:
+    route = mock_resend(upstream)
+
+    response = await order_hook.send(order_event(email=None))
+
+    assert response.status_code == 200
+    assert response.json()["procesado"] is False
+    assert route.call_count == 0
+    assert helpers.api_key_rows(order_hook.db_path) == []
+
+
+async def test_cm18_response_never_exposes_email_or_key(order_hook: OrderHook, upstream: respx.MockRouter) -> None:
+    mock_resend(upstream)
+
+    response = await order_hook.send(order_event())
+
+    assert BUYER_EMAIL not in response.text
+    assert "sk_live_" not in response.text
+
+
+async def test_cm19_missing_resend_key_returns_503_without_charging(app_factory: Callable[..., FastAPI], db_path: str, upstream: respx.MockRouter) -> None:
+    application = app_factory(crossmint_webhook_secret=CROSSMINT_SECRET, resend_api_key="")
+    route = mock_resend(upstream)
+
+    async with make_client(application) as http:
+        body = json.dumps(order_event()).encode("utf-8")
+        response = await http.post(ROUTE, content=body, headers={"content-type": "application/json", **svix_sign(body)})
+
+    assert response.status_code == 503
+    assert response.json()["error"] == "webhook_not_configured"
+    assert route.call_count == 0
     assert helpers.api_key_rows(db_path) == []
 
 

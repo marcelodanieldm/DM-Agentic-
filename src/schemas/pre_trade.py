@@ -56,20 +56,20 @@ class PreTradeRequest(BaseModel):
         },
     )
 
-    network: Network = Field(description="Red del token: 'base' o 'solana'.")
+    network: Network = Field(description="Token network: 'base' or 'solana'.")
     token_address: str = Field(
         min_length=32,
         max_length=44,
         description=(
-            "Dirección del token. En 'base': contrato EVM, 0x seguido de 40 caracteres hexadecimales. "
-            "En 'solana': mint en base58 de 32 a 44 caracteres."
+            "Token address. On 'base': EVM contract, 0x followed by 40 hexadecimal characters. "
+            "On 'solana': base58 mint of 32 to 44 characters."
         ),
     )
 
     @model_validator(mode="after")
     def _address_matches_network(self) -> PreTradeRequest:
         if not _ADDRESS_PATTERNS[self.network].fullmatch(self.token_address):
-            raise ValueError(f"token_address no tiene el formato de una dirección de la red '{self.network}'")
+            raise ValueError(f"token_address is not a valid address for network '{self.network}'")
         return self
 
 

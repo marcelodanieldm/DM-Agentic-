@@ -483,7 +483,7 @@ async def test_ta14_discovery(client: httpx.AsyncClient) -> None:
     for fragment in (
         "POST /v1/tourism/china-adapt",
         "0.20 USDC",
-        "4 créditos",
+        "4 credits",
         "adapt_tourism_for_china",
         '"net_price_usd"',
     ):

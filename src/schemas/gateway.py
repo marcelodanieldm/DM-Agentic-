@@ -63,6 +63,7 @@ class PaymentRequiredResponse(ErrorResponse):
     payment_header: Literal["X-Payment-Tx"] = "X-Payment-Tx"
     payment_header_format: Literal["<network>:<tx_ref>"] = "<network>:<tx_ref>"
     api_key_header: Literal["X-API-Key"] = "X-API-Key"
+    checkout_url: str | None = None
 
 
 class EndpointPrice(BaseModel):
