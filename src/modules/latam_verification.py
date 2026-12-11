@@ -26,7 +26,7 @@ from src.schemas.latam_verification import (
     TaxIdResponse,
     TaxIdResult,
 )
-from src.services import business_days, tax_id
+from src.services import business_days, reference_fx, tax_id
 from src.services.oracle_latam_service import fetch_quote
 
 TAX_ID_ROUTE = "/v1/latam/tax-id"
@@ -117,7 +117,8 @@ def data_hash(payload: dict) -> str:
     summary="One-call counterparty check for LatAm, China and India: tax id, business day and FX",
     description=(
         "Validates the counterparty's tax id, checks whether the operation date is a business day and adds the "
-        "official and crypto dollar rates for Argentina, Brazil and Mexico, with a SHA-256 checksum of the result. "
+        "official and crypto dollar rates for Argentina, Brazil and Mexico (or the ECB reference rate for China and "
+        "India), with a SHA-256 checksum of the result. "
         "Costs 0.08 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the "
         "response is 200."
     ),
@@ -135,7 +136,15 @@ async def latam_counterparty(
     if not day.business_day:
         flags.append("non_business_day")
     fx = None
-    if payload.country not in FX_COUNTRIES:
+    fx_reference = None
+    if payload.country in reference_fx.CURRENCY:
+        try:
+            fx_reference = await state.reference_fx_cache.get_or_fetch(
+                payload.country, lambda: reference_fx.fetch_reference(state.http_client, state.settings, payload.country)
+            )
+        except UpstreamUnavailableError:
+            flags.append("fx_reference_unavailable")
+    elif payload.country not in FX_COUNTRIES:
         flags.append("fx_not_covered")
     else:
         try:
@@ -152,6 +161,7 @@ async def latam_counterparty(
         "tax_id": tax.model_dump(mode="json"),
         "business_day": day.model_dump(mode="json"),
         "fx": fx.model_dump(mode="json") if fx else None,
+        "fx_reference": fx_reference.model_dump(mode="json") if fx_reference else None,
     }
     return CounterpartyResponse(
         **body,

@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     dolarapi_base_url: str = "https://dolarapi.com"
     dolarapi_br_base_url: str = "https://br.dolarapi.com"
     dolarapi_mx_base_url: str = "https://mx.dolarapi.com"
+    frankfurter_base_url: str = "https://api.frankfurter.dev"
     binance_spot_base_url: str = "https://data-api.binance.vision"
     lemon_squeezy_webhook_secret: SecretStr = SecretStr("")
     crossmint_webhook_secret: SecretStr = SecretStr("")

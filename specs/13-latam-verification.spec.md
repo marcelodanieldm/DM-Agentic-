@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `latam_verification` |
-| Versión | 1.1.0 |
+| Versión | 1.2.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | Specs 00 (1.10.0), 03 y 06 |
 | Archivos | `src/schemas/latam_verification.py`, `src/services/tax_id.py`, `src/services/business_days.py`, `src/modules/latam_verification.py` |
@@ -61,7 +61,7 @@ Feriados nacionales de la biblioteca `holidays`. No incluye feriados provinciale
 
 ### 3.3 Contraparte — `CounterpartyRequest`
 
-`country`, `tax_id` y `date` opcional. `CounterpartyResult`: `country`, `verdict` (`OK` si el identificador es válido; `INVALID_TAX_ID` si no), `flags` (lista: `non_business_day`, `fx_not_covered` para CO, CN e IN, `fx_unavailable` si el oráculo no respondió), `tax_id` (`TaxIdResult`), `business_day` (`BusinessDayResult`), `fx` (la respuesta del oráculo de la spec 03 para AR, BR y MX, o `null`), `data_hash` (SHA-256 del JSON canónico de los campos anteriores, claves ordenadas, sin espacios: suma de control, no firma), `billing`, `request_id`, `checked_at`.
+`country`, `tax_id` y `date` opcional. `CounterpartyResult`: `country`, `verdict` (`OK` si el identificador es válido; `INVALID_TAX_ID` si no), `flags` (lista: `non_business_day`, `fx_not_covered` para CO, `fx_unavailable` si el oráculo no respondió), `tax_id` (`TaxIdResult`), `business_day` (`BusinessDayResult`), `fx` (la respuesta del oráculo de la spec 03 para AR, BR y MX, o `null`), `data_hash` (SHA-256 del JSON canónico de los campos anteriores, claves ordenadas, sin espacios: suma de control, no firma), `billing`, `request_id`, `checked_at`.
 
 El tipo de cambio sale de la misma caché del oráculo (60 s). Si el oráculo falla, la respuesta sigue siendo 200 con `fx: null` y la marca `fx_unavailable`.
 
@@ -80,6 +80,12 @@ El tipo de cambio sale de la misma caché del oráculo (60 s). Si el oráculo fa
 - **CN — `USCC`** (统一社会信用代码, GB 32100-2015): 18 caracteres del alfabeto `0123456789ABCDEFGHJKLMNPQRTUWXY`, posiciones 3 a 8 numéricas, primer carácter de la lista oficial; dígito verificador módulo 31 con pesos 3^i mod 31. `entity` = `company`.
 - **IN — `GSTIN`**: 15 caracteres; código de estado 01–38, 97 o 99; PAN embebido válido; dígito verificador base 36 con factores alternados 1 y 2. **`PAN`**: 10 caracteres, solo formato (`checks.check_digit` = `null`). `entity` sale de la cuarta letra del PAN (`P` persona; el resto, `company`).
 - Día hábil: feriados de `holidays` (`en_US`). En China, los fines de semana que el calendario oficial declara laborables para compensar un feriado (调休) cuentan como hábiles. En India, feriados del gobierno central.
-- Contraparte: CN e IN llevan `fx: null` y `fx_not_covered`.
+- Contraparte: CN e IN llevan `fx: null`; desde 1.2.0 traen `fx_reference` (sección 6).
 
 **AC-07** USCC 91350100M000100Y43 y 91110000600037341L, GSTIN 27AAPFU0939F1ZV y 29AAGCB7383J1Z4 y PAN AAPFU0939F son válidos; un carácter cambiado da `check_digit_mismatch`. **AC-08** CN 2026-01-04 (domingo laborable) es hábil; CN 2026-02-16 da `holiday` y próximo hábil 2026-02-24; IN 2026-01-26 da `holiday` (Republic Day).
+
+## 6. Ampliación 1.2.0 — Tipo de cambio de referencia para China e India
+
+`CounterpartyResult` suma `fx_reference` (`ReferenceRate`: `currency` `CNY` o `INR`, `units_per_usd` con 4 decimales, `rate_date`, `source`). Fuente: tasas de referencia del Banco Central Europeo vía Frankfurter (`GET {FRANKFURTER_BASE_URL}/v1/latest?base=USD&symbols=CNY|INR`), timeout 3 s, caché de una hora por país. Si falla, `fx_reference: null`, marca `fx_reference_unavailable` y status 200. Para los otros países `fx_reference` es `null`. `fx_reference` entra en `data_hash`. No hay cotización cripto para CNY ni INR.
+
+**AC-09** CN trae `fx_reference` con `CNY`; una segunda llamada dentro de la hora no vuelve a consultar la fuente; con la fuente caída, 200 con `fx_reference_unavailable`.

@@ -148,7 +148,8 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         description=(
             "One call before paying or invoicing in LatAm, China or India: validates the counterparty's tax id, checks "
             "the business "
-            "day and adds the official and crypto dollar rates (AR, BR, MX), with a checksum of the result."
+            "day and adds the official and crypto dollar rates (AR, BR, MX) or the ECB reference rate (CN, IN), with a "
+            "checksum of the result."
         ),
         endpoint="/v1/latam/counterparty",
         request_model=CounterpartyRequest,

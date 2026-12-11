@@ -48,7 +48,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.11.0"
+SERVICE_VERSION = "1.12.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
@@ -558,6 +558,7 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     app.state.http_client = http_client
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
     app.state.oracle_cache = QuoteCache()
+    app.state.reference_fx_cache = QuoteCache(ttl_seconds=3600.0)
     app.state.dns_resolver = system_resolver
     app.state.llms_txt = (PROJECT_ROOT / "llms.txt").read_text(encoding="utf-8")
 

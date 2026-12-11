@@ -96,13 +96,23 @@ class CounterpartyRequest(BaseModel):
     _year = field_validator("date")(_check_year)
 
 
+class ReferenceRate(BaseModel):
+    currency: Literal["CNY", "INR"]
+    units_per_usd: float = Field(description="Units of the local currency per US dollar.")
+    rate_date: dt.date = Field(description="Business day the reference rate was published.")
+    source: str
+
+
 class CounterpartyResponse(BaseModel):
     country: VerifyCountry
     verdict: Literal["OK", "INVALID_TAX_ID"]
-    flags: list[Literal["non_business_day", "fx_not_covered", "fx_unavailable"]]
+    flags: list[Literal["non_business_day", "fx_not_covered", "fx_unavailable", "fx_reference_unavailable"]]
     tax_id: TaxIdResult
     business_day: BusinessDayResult
     fx: OracleLatamResponse | None
+    fx_reference: ReferenceRate | None = Field(
+        description="Official reference rate for China and India (ECB). null for the other countries."
+    )
     data_hash: str
     billing: BillingInfo
     request_id: str
