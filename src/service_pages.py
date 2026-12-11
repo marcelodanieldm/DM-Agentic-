@@ -2,6 +2,7 @@
 
 - /ready, /ready/es, /ready/pt: negocio listo para agentes de IA (puestos 7 y 9).
 - /staff, /staff/es, /staff/pt: empleados digitales de alquiler (puesto 8).
+- /kya, /kya/es, /kya/pt: conoce a tu agente (puesto 12).
 """
 
 from __future__ import annotations
@@ -293,7 +294,115 @@ STAFF = {
     },
 }
 
-PAGES = {"ready": READY, "staff": STAFF}
+KYA = {
+    "en": {
+        "title": "Know Your Agent · Decide which AI agents can buy from you",
+        "tag": "Know Your Agent",
+        "eyebrow": "For online stores, marketplaces, fintechs and travel businesses",
+        "h1": "Let the <span class=\"mark\">right</span> AI agents buy from you.",
+        "lead": "AI agents are starting to pay and check out on their own. Before you accept one, one call tells you "
+                "to allow it, review it or block it, with the reasons, from its on-chain identity, its trust score, "
+                "the amount and your own rules.",
+        "cta": "Talk to us",
+        "fine": "Pay per check from 0.08 USD, or a monthly plan. You set the rules; nothing is sent to the buyer.",
+        "what_h": "What it checks",
+        "what": [
+            ("Identity", "Is the agent registered on the ERC-8004 registry, active, and who owns it?"),
+            ("Trust score", "Registration file, domain verification, a live endpoint and payment support, 0 to 100."),
+            ("Reputation", "On-chain feedback from other clients; negative feedback blocks."),
+            ("Amount", "Above your limit, only highly trusted agents pass without review."),
+            ("Your rules", "Minimum score, verified domain, payment wallet: you choose."),
+            ("Ongoing watch", "Get a signed alert when an agent you trust loses its score."),
+        ],
+        "plans": [
+            ("Pay per check", "0.08", "USD / check", "No contract.", ["API and MCP tool", "Pay in USDC or with credits",
+             "ALLOW, REVIEW or BLOCK with reasons"]),
+            ("Merchant plan", "49", "USD / month", "Cancel any time.", ["Up to 1,000 checks a month",
+             "Watch up to 10 agents with alerts", "Your rules set up with you", "Monthly report"]),
+            ("Integration", "450", "USD", "One time.", ["We connect the check to your checkout or payment flow",
+             "Rules and limits for your business", "Test with real agents before going live"]),
+        ],
+        "how": [
+            ("Rules", "We agree on what to allow, review and block, and the amount limits."),
+            ("Connect", "One API call at checkout, or the MCP tool if your own agent sells."),
+            ("Decide", "Each agent gets ALLOW, REVIEW or BLOCK with the reasons, in under a few seconds."),
+            ("Watch", "Agents you trust are re-checked and you get an alert if they change."),
+        ],
+        "contact_p": "Tell us what you sell and how agents reach you. We reply within one business day.",
+    },
+    "es": {
+        "title": "Conoce a tu agente · Decide qué agentes de IA pueden comprarte",
+        "tag": "Conoce a tu agente",
+        "eyebrow": "Para tiendas online, marketplaces, fintechs y turismo",
+        "h1": "Que te compren los agentes de IA <span class=\"mark\">correctos</span>.",
+        "lead": "Los agentes de IA ya empiezan a pagar y comprar solos. Antes de aceptar uno, una consulta te dice si "
+                "permitirlo, revisarlo o bloquearlo, con los motivos, a partir de su identidad en la cadena, su "
+                "puntaje de confianza, el monto y tus propias reglas.",
+        "cta": "Hablemos",
+        "fine": "Pago por consulta desde 0,08 USD o un plan mensual. Tú pones las reglas; al comprador no se le envía nada.",
+        "what_h": "Qué revisa",
+        "what": [
+            ("Identidad", "¿El agente está registrado en ERC-8004, está activo y quién es su dueño?"),
+            ("Puntaje de confianza", "Archivo de registro, dominio verificado, servicio activo y soporte de pagos, de 0 a 100."),
+            ("Reputación", "Opiniones de otros clientes en la cadena; las negativas bloquean."),
+            ("Monto", "Por encima de tu límite, solo pasan sin revisión los agentes de mucha confianza."),
+            ("Tus reglas", "Puntaje mínimo, dominio verificado, billetera de pago: tú eliges."),
+            ("Vigilancia continua", "Recibe un aviso firmado si un agente de confianza baja su puntaje."),
+        ],
+        "plans": [
+            ("Pago por consulta", "0,08", "USD / consulta", "Sin contrato.", ["API y herramienta MCP",
+             "Pago en USDC o con créditos", "Permitir, revisar o bloquear con motivos"]),
+            ("Plan comercio", "49", "USD / mes", "Cancelas cuando quieras.", ["Hasta 1.000 consultas por mes",
+             "Vigilancia de hasta 10 agentes con avisos", "Tus reglas configuradas con nosotros", "Informe mensual"]),
+            ("Integración", "450", "USD", "Pago único.", ["Conectamos la consulta a tu checkout o flujo de pago",
+             "Reglas y límites para tu negocio", "Pruebas con agentes reales antes de salir"]),
+        ],
+        "how": [
+            ("Reglas", "Acordamos qué permitir, qué revisar y qué bloquear, y los límites de monto."),
+            ("Conexión", "Una llamada a la API en el checkout, o la herramienta MCP si vende tu propio agente."),
+            ("Decisión", "Cada agente recibe permitir, revisar o bloquear con los motivos, en pocos segundos."),
+            ("Vigilancia", "Los agentes de confianza se vuelven a revisar y recibes un aviso si cambian."),
+        ],
+        "contact_p": "Cuéntanos qué vendes y cómo te llegan los agentes. Te respondemos en un día hábil.",
+    },
+    "pt": {
+        "title": "Conheça seu agente · Decida quais agentes de IA podem comprar de você",
+        "tag": "Conheça seu agente",
+        "eyebrow": "Para lojas online, marketplaces, fintechs e turismo",
+        "h1": "Venda para os agentes de IA <span class=\"mark\">certos</span>.",
+        "lead": "Os agentes de IA já começam a pagar e comprar sozinhos. Antes de aceitar um, uma consulta diz se "
+                "você deve permitir, revisar ou bloquear, com os motivos, a partir da identidade na blockchain, da "
+                "nota de confiança, do valor e das suas próprias regras.",
+        "cta": "Vamos conversar",
+        "fine": "Pagamento por consulta a partir de 0,08 USD ou plano mensal. Você define as regras; nada é enviado ao comprador.",
+        "what_h": "O que verifica",
+        "what": [
+            ("Identidade", "O agente está registrado no ERC-8004, está ativo e quem é o dono?"),
+            ("Nota de confiança", "Arquivo de registro, domínio verificado, serviço ativo e suporte a pagamentos, de 0 a 100."),
+            ("Reputação", "Avaliações de outros clientes na blockchain; as negativas bloqueiam."),
+            ("Valor", "Acima do seu limite, só passam sem revisão os agentes de alta confiança."),
+            ("Suas regras", "Nota mínima, domínio verificado, carteira de pagamento: você escolhe."),
+            ("Vigilância contínua", "Receba um alerta assinado se um agente de confiança perder nota."),
+        ],
+        "plans": [
+            ("Pagamento por consulta", "0,08", "USD / consulta", "Sem contrato.", ["API e ferramenta MCP",
+             "Pagamento em USDC ou com créditos", "Permitir, revisar ou bloquear com motivos"]),
+            ("Plano lojista", "49", "USD / mês", "Cancele quando quiser.", ["Até 1.000 consultas por mês",
+             "Vigilância de até 10 agentes com alertas", "Suas regras configuradas com a gente", "Relatório mensal"]),
+            ("Integração", "450", "USD", "Pagamento único.", ["Conectamos a consulta ao seu checkout ou fluxo de pagamento",
+             "Regras e limites para o seu negócio", "Testes com agentes reais antes de entrar no ar"]),
+        ],
+        "how": [
+            ("Regras", "Combinamos o que permitir, revisar e bloquear, e os limites de valor."),
+            ("Conexão", "Uma chamada à API no checkout, ou a ferramenta MCP se o seu próprio agente vende."),
+            ("Decisão", "Cada agente recebe permitir, revisar ou bloquear com os motivos, em poucos segundos."),
+            ("Vigilância", "Os agentes de confiança são verificados de novo e você recebe um alerta se mudarem."),
+        ],
+        "contact_p": "Conte o que você vende e como os agentes chegam até você. Respondemos em um dia útil.",
+    },
+}
+
+PAGES = {"ready": READY, "staff": STAFF, "kya": KYA}
 
 
 def render(page: str, lang: str, contact_url: str) -> str:
@@ -318,7 +427,7 @@ def render(page: str, lang: str, contact_url: str) -> str:
         f'<ul>{"".join(f"<li>{e(b)}</li>" for b in bullets)}</ul></article>'
         for i, (n, a, u, note, bullets) in enumerate(c["plans"])
     )
-    cols = "repeat(4,1fr)" if len(c["plans"]) == 4 else "repeat(2,1fr)"
+    cols = {4: "repeat(4,1fr)", 3: "repeat(3,1fr)"}.get(len(c["plans"]), "repeat(2,1fr)")
     button = f'<a class="btn btn-primary" href="{e(url, quote=True)}" rel="noopener">{e(c["cta"])}</a>' if url else ""
     bottom = button or f"<p>{e(k['no_contact'])}</p>"
     switch = "".join(
