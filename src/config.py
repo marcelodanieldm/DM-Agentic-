@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     resend_api_key: SecretStr = SecretStr("")
     email_from: str = "DM Agentic <no-reply@dmglobal.tech>"
     credits_checkout_url: str = ""
+    qa_contact_url: str = ""
     internal_api_token: SecretStr = SecretStr("")
     polar_organization_id: str = ""
     polar_benefit_id: str = ""

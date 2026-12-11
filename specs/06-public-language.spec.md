@@ -32,6 +32,8 @@
 | Entrada de texto de `/v1/audit-llm` | Cualquier idioma |
 | `hallucination_flags` de `/v1/audit-llm` | Inglés, cualquiera sea el idioma del texto auditado |
 
+**Excepción: páginas de servicio humano.** Las páginas de venta de servicios que se contratan con personas (por ejemplo `/qa`, spec 14) se publican en inglés y además en español en una ruta paralela (`/qa/es`).
+
 **Fuera de alcance.** Quedan como están: los logs del servidor (los lee el operador), los comentarios y docstrings del código, las specs, los tests y la respuesta de `POST /webhooks/payment` (la leen Lemon Squeezy y Crossmint, no un cliente).
 
 ## 3. Mensajes de error

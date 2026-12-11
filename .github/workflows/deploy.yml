@@ -30,6 +30,7 @@ jobs:
             EMAIL_FROM=${{ secrets.EMAIL_FROM }}
             CREDITS_CHECKOUT_URL=${{ vars.CREDITS_CHECKOUT_URL }}
             CREDITS_PACK_PRICE_USD=${{ vars.CREDITS_PACK_PRICE_USD }}
+            QA_CONTACT_URL=${{ vars.QA_CONTACT_URL }}
             POLAR_ORGANIZATION_ID=${{ vars.POLAR_ORGANIZATION_ID }}
             POLAR_BENEFIT_ID=${{ vars.POLAR_BENEFIT_ID }}
             ERC8004_AGENT_ID=${{ vars.ERC8004_AGENT_ID }}
