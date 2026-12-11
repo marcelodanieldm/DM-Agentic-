@@ -60,3 +60,37 @@ test("AC-06 missing configuration is reported", () => {
   });
   assert.equal(config.gatewayUrl, "http://app:8000");
 });
+
+test("AC-08 new offerings: KYA, travel booking guard and localization", () => {
+  const kya = resolveRequirement("know_your_agent", JSON.stringify({ chain: "base", agent_id: 7, amount_usd: 80 }));
+  assert.equal(kya.name, "know_your_agent");
+  assert.equal(kya.offering.route, "/v1/kya");
+  assert.equal(kya.offering.priceUsdc, 0.08);
+  const booking = resolveRequirement("check_travel_booking", JSON.stringify({
+    kind: "hotel", merchant: "example-hotel.com", amount_usd: 420, check_in: "2027-03-10", check_out: "2027-03-13",
+  }));
+  assert.equal(booking.offering.route, "/v1/travel/booking-guard");
+  const loc = resolveRequirement(undefined, JSON.stringify({ target: "pt", items: [{ id: "a", text: "Hello" }] }));
+  assert.equal(loc.name, "localize_for_agents");
+  assert.equal(loc.offering.priceUsdc, 0.03);
+  const plainTrust = resolveRequirement(undefined, JSON.stringify({ chain: "ethereum", agent_id: 1 }));
+  assert.equal(plainTrust.name, "agent_trust_check");
+});
+
+test("AC-08 new offerings reject bad requirements", () => {
+  const cases = [
+    ["know_your_agent", { chain: "base", agent_id: 1, extra: true }],
+    ["know_your_agent", { chain: "base", agent_id: 1, amount_usd: -5 }],
+    ["check_travel_booking", { kind: "boat", merchant: "a.com", amount_usd: 1, check_in: "2027-01-01" }],
+    ["check_travel_booking", { kind: "hotel", merchant: "not a domain", amount_usd: 1, check_in: "2027-01-01" }],
+    ["check_travel_booking", { kind: "hotel", merchant: "a.com", amount_usd: 0, check_in: "2027-01-01" }],
+    ["check_travel_booking", { kind: "hotel", merchant: "a.com", amount_usd: 1, check_in: "01/01/2027" }],
+    ["localize_for_agents", { target: "fr", items: [{ id: "a", text: "x" }] }],
+    ["localize_for_agents", { target: "es", items: [] }],
+    ["localize_for_agents", { target: "es", items: [{ id: "a", text: "x" }, { id: "a", text: "y" }] }],
+    ["localize_for_agents", { target: "es", items: [{ id: "a", text: "x".repeat(3001) }] }],
+  ];
+  for (const [desc, req] of cases) {
+    assert.ok(resolveRequirement(desc, JSON.stringify(req)).error, JSON.stringify(req));
+  }
+});
