@@ -9,7 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Network = Literal["base", "solana"]
-PaymentMethod = Literal["api_key_credits", "x402_usdc", "free"]
+PaymentMethod = Literal["api_key_credits", "x402_usdc", "free", "acp_escrow"]
 
 
 class BillingInfo(BaseModel):

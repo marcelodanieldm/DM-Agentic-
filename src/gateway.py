@@ -6,6 +6,7 @@ Implementa specs/00-core-gateway.spec.md. Los módulos de `src/modules` solo dec
 
 from __future__ import annotations
 
+import hmac
 import logging
 import math
 import re
@@ -47,7 +48,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.8.0"
+SERVICE_VERSION = "1.9.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
@@ -283,6 +284,21 @@ async def verify_payment_or_credits(
             route=route_path,
             price_usdc=price.usdc,
             credits=price.credits,
+        )
+
+    internal_token = request.headers.get("x-internal-token")
+    if internal_token is not None:
+        # Spec 11, sección 4: trabajos de Virtuals ACP, ya cobrados en el escrow de ACP.
+        expected = settings.internal_api_token.get_secret_value()
+        if not expected or not hmac.compare_digest(internal_token.encode("utf-8"), expected.encode("utf-8")):
+            raise GatewayError(401, "invalid_api_key")
+        return PaymentContext(
+            request_id=request_id,
+            method="acp_escrow",
+            route=route_path,
+            price_usdc=price.usdc,
+            credits=price.credits,
+            client="acp",
         )
 
     terms = _payment_terms(settings, price)

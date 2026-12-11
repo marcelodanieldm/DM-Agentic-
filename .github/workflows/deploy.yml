@@ -34,3 +34,7 @@ jobs:
             POLAR_BENEFIT_ID=${{ vars.POLAR_BENEFIT_ID }}
             ERC8004_AGENT_ID=${{ vars.ERC8004_AGENT_ID }}
             ERC8004_CHAIN_ID=${{ vars.ERC8004_CHAIN_ID || '8453' }}
+            INTERNAL_API_TOKEN=${{ secrets.INTERNAL_API_TOKEN }}
+            ACP_WALLET_ADDRESS=${{ vars.ACP_WALLET_ADDRESS }}
+            ACP_WALLET_ID=${{ vars.ACP_WALLET_ID }}
+            ACP_SIGNER_PRIVATE_KEY=${{ secrets.ACP_SIGNER_PRIVATE_KEY }}
