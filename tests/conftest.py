@@ -35,6 +35,7 @@ def build_settings(db_path: str, **overrides: Any) -> Settings:
         "external_timeout_seconds": 5.0,
         "rate_limit_per_minute": 1000,
         "database_path": db_path,
+        "watch_scheduler_enabled": False,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)

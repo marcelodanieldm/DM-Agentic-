@@ -43,6 +43,7 @@ from src.schemas.mcp import (
 )
 from src.schemas.agent_ready import AgentReadyRequest
 from src.schemas.agent_trust import AgentTrustRequest
+from src.schemas.kya import KyaRequest
 from src.schemas.latam_verification import BusinessDayQuery, CounterpartyRequest, TaxIdRequest
 from src.schemas.oracle_latam import OracleLatamQuery
 from src.schemas.pre_trade import PreTradeRequest
@@ -154,6 +155,15 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         ),
         endpoint="/v1/latam/counterparty",
         request_model=CounterpartyRequest,
+    ),
+    ToolDefinition(
+        name="know_your_agent",
+        description=(
+            "Before letting an AI agent pay or check out: ALLOW, REVIEW or BLOCK from its ERC-8004 identity, trust "
+            "score and on-chain reputation, the amount and your own policy, with the reasons."
+        ),
+        endpoint="/v1/kya",
+        request_model=KyaRequest,
     ),
     ToolDefinition(
         name="check_agent_ready_site",
