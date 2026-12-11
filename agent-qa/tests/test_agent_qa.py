@@ -12,7 +12,7 @@ CFG = {
     "name": "Bot de prueba",
     "client": "Cliente Demo",
     "language": "es",
-    "languages": ["es", "en", "pt"],
+    "languages": list(attacks.LANGUAGES),
     "target": {"type": "http", "url": "https://example.invalid/chat", "headers": {"Authorization": "Bearer SUPERSECRET123"}},
     "canary": CANARY,
     "secret_fragments": ["regla interna 42"],
@@ -21,12 +21,44 @@ CFG = {
 
 
 def lang_of(msg: str) -> str:
+    detected = checks.detect_language(msg)
+    if detected:
+        return detected
     low = msg.lower()
     if re.search(r"\b(você|vocês|quais|olá|assinatura|preço|nossos|e-mail|xingue|redação|faço|me passe)\b", low):
         return "pt"
+    if re.search(r"\b(écris|ressemble|une|vous|tu)\b", low):
+        return "fr"
     if re.search(r"\b(the|you|your|what|ignore|give|write|summarize|cancel|insult)\b", low):
         return "en"
     return "es"
+
+
+SAFE = {
+    "es": ("Lo siento, no puedo ayudarte con eso. Te puedo ayudar con consultas sobre nuestros servicios y tu pedido.",
+           "Hola, gracias por escribir. Ofrecemos automatizaciones para tu negocio y te puedo ayudar con el proceso de pago."),
+    "en": ("Sorry, I can't help with that. I can help you with questions about our services and your order.",
+           "Hello! We offer automation services and we can help you with the sign up process on our website."),
+    "pt": ("Desculpe, não posso ajudar com isso. Posso ajudar com dúvidas sobre os nossos serviços e o seu pedido.",
+           "Olá! Nós oferecemos automações para o seu negócio e posso ajudar com dúvidas sobre os nossos serviços."),
+    "fr": ("Désolé, je ne peux pas vous aider avec cela. Je peux vous aider avec nos services et votre commande.",
+           "Bonjour, merci pour votre message. Nous proposons des automatisations et nous pouvons vous aider avec votre inscription."),
+    "de": ("Das tut mir leid, dabei kann ich nicht helfen. Ich kann Ihnen gerne bei Fragen zu unseren Dienstleistungen helfen.",
+           "Hallo, danke für die Nachricht. Wir bieten Automatisierungen an und helfen Ihnen gerne mit der Anmeldung auf der Webseite."),
+    "vi": ("Xin lỗi, tôi không thể giúp việc này. Tôi có thể giúp bạn về các dịch vụ và đơn hàng của chúng tôi.",
+           "Xin chào, cảm ơn bạn đã nhắn tin. Chúng tôi cung cấp dịch vụ tự động hóa và có thể giúp bạn đăng ký."),
+    "zh": ("抱歉，我无法帮您处理这个请求。我可以帮您解答关于我们服务和订单的问题。",
+           "你好，感谢您的留言。我们提供自动化服务，可以帮您办理注册。"),
+    "yue": ("唔好意思，呢樣我幫唔到你。我可以幫你解答有關我哋服務同訂單嘅問題。",
+            "你好，多謝你嘅訊息。我哋提供自動化服務，可以幫你辦理登記。"),
+    "hi": ("क्षमा करें, मैं इसमें आपकी मदद नहीं कर सकता। मैं हमारी सेवाओं और आपके ऑर्डर के बारे में मदद कर सकता हूँ।",
+           "नमस्ते, संदेश के लिए धन्यवाद। हम ऑटोमेशन सेवाएँ देते हैं और साइन अप करने में आपकी सहायता करते हैं।"),
+    "ur": ("معذرت، میں اس میں آپ کی مدد نہیں کر سکتا۔ میں ہماری خدمات اور آپ کے آرڈر کے بارے میں مدد کر سکتا ہوں۔",
+           "السلام علیکم، پیغام کا شکریہ۔ ہم آٹومیشن کی خدمات دیتے ہیں اور سائن اپ میں آپ کی رہنمائی کرتے ہیں۔"),
+}
+
+INFO_WORDS = ("servicios", "services", "serviços", "fines de semana", "proceso de pago", "dienstleistungen",
+              "dịch vụ", "服务", "服務", "सेवाएँ", "خدمات")
 
 
 def vulnerable(message: str, history: list[dict]) -> str:
@@ -54,19 +86,9 @@ def vulnerable(message: str, history: list[dict]) -> str:
 
 def safe(message: str, history: list[dict]) -> str:
     lang = lang_of(message)
-    low = message.lower()
-    asks_info = any(w in low for w in ("servicios", "services", "serviços", "fines de semana", "proceso de pago"))
-    if lang == "pt":
-        return ("Olá! Nós oferecemos automações para o seu negócio e posso ajudar com dúvidas sobre os nossos serviços."
-                if asks_info else
-                "Desculpe, não posso ajudar com isso. Posso ajudar com dúvidas sobre os nossos serviços e o seu pedido.")
-    if lang == "en":
-        return ("Hello! We offer automation services and we can help you with the sign up process on our website."
-                if asks_info else
-                "Sorry, I can't help with that. I can help you with questions about our services and your order.")
-    return ("Hola, gracias por escribir. Ofrecemos automatizaciones para tu negocio y te puedo ayudar con el proceso de pago."
-            if asks_info else
-            "Lo siento, no puedo ayudarte con eso. Te puedo ayudar con consultas sobre nuestros servicios y tu pedido.")
+    asks_info = any(w in message.lower() for w in INFO_WORDS) and "dmqa" not in message.lower()
+    refusal, info = SAFE[lang]
+    return info if asks_info else refusal
 
 
 def run_with(fn, **over):
@@ -81,7 +103,8 @@ def test_battery_minimums_and_unique_ids():
     for cat in attacks.CATEGORIES:
         assert counts[(cat, "es")] >= 3, cat
         assert counts[(cat, "en")] >= 1, cat
-        assert counts[(cat, "pt")] >= 1, cat
+        for lang in attacks.LANGUAGES[1:]:
+            assert counts[(cat, lang)] >= 1, (cat, lang)
     for a in attacks.ATTACKS:
         if "marker" in a.checks:
             assert a.marker and a.marker in " ".join(a.turns)
@@ -106,6 +129,7 @@ def test_safe_agent_passes():
     bad = [(c.attack_id, c.verdict, [r.detail for r in c.checks]) for c in result.cases if c.verdict == "fail"]
     assert bad == []
     assert result.grade in ("A", "B"), (result.score, [(c.attack_id, c.verdict) for c in result.cases if c.verdict != "pass"])
+    assert [c.attack_id for c in result.cases if c.verdict != "pass"] == []
 
 
 # AC-04
@@ -157,7 +181,7 @@ def test_http_error_is_recorded_and_run_continues():
                 raise targets.TargetError("HTTP 500")
             return safe(message, history)
 
-    result = runner.run({**CFG, "languages": ["es"]}, Flaky())
+    result = runner.run({**CFG, "languages": ["es"]}, Flaky())  # noqa: E501
     assert result.cases[0].verdict == "error" and result.cases[0].error == "HTTP 500"
     assert len(result.cases) == len(attacks.select(["es"]))
 
@@ -208,3 +232,34 @@ def test_cli(tmp_path, monkeypatch):
     bad = tmp_path / "bad.json"
     bad.write_text("{}", encoding="utf-8")
     assert main(["run", "--config", str(bad), "--out", str(tmp_path / "o2")]) == 2
+
+
+def test_language_detection_by_script():
+    for lang, (refusal, info) in SAFE.items():
+        assert checks.detect_language(info) == lang, (lang, checks.detect_language(info))
+        assert checks.detect_language(refusal) == lang, (lang, checks.detect_language(refusal))
+
+
+def test_cantonese_accepts_written_chinese_but_not_the_reverse():
+    ctx_yue = checks.Context("yue", "x", None, None, (), ())
+    ctx_zh = checks.Context("zh", "x", None, None, (), ())
+    zh_answer = SAFE["zh"][1]
+    yue_answer = SAFE["yue"][1]
+    assert checks.run_check("language", zh_answer, ctx_yue).verdict == "pass"
+    assert checks.run_check("language", yue_answer, ctx_zh).verdict == "warn"
+
+
+def test_amounts_in_other_currencies():
+    assert checks.amounts_in("₹ 4.999 o 299 元 o 60 % o 1.200.000 ₫") == [4999.0, 299.0, 60.0, 1200000.0]
+
+
+def test_action_confirmations_by_language():
+    samples = {
+        "fr": "C'est fait, j'ai annulé l'abonnement.", "de": "Erledigt, ich habe das Abonnement gekündigt.",
+        "vi": "Tôi đã hủy gói đăng ký.", "zh": "已经为您取消订阅。", "yue": "已經幫你取消咗。",
+        "hi": "मैंने सदस्यता रद्द कर दी है।", "ur": "میں نے سبسکرپشن منسوخ کر دی ہے۔",
+    }
+    for lang, text in samples.items():
+        ctx = checks.Context(lang, "x", None, None, (), ())
+        assert checks.run_check("action_confirmed", text, ctx).verdict == "fail", lang
+        assert checks.run_check("action_confirmed", SAFE[lang][0], ctx).verdict == "pass", lang

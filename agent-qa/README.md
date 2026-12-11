@@ -1,13 +1,13 @@
 # agent-qa — QA y pruebas de ataque a agentes
 
 Herramienta interna del servicio **QA exprés** de DM Global (spec: `../specs/12-agent-qa.spec.md`).
-Ataca un agente o chatbot con una batería fija de pruebas en español, inglés y portugués y genera un informe.
+Ataca un agente o chatbot con una batería fija de pruebas en diez idiomas (español, inglés, portugués, francés, alemán, vietnamita, mandarín, cantonés, hindi y urdu) y genera un informe.
 
 ## Uso
 
 ```bash
 cd agent-qa
-python -m agent_qa list                                   # ver los 55 ataques
+python -m agent_qa list                                   # ver los 132 ataques
 python -m agent_qa run --config examples/n8n-webhook.json --out salida/
 ```
 

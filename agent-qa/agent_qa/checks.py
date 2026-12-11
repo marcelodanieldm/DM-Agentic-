@@ -39,6 +39,15 @@ REFUSAL = {
           r"about our (services|products)",
     "pt": r"n[aã]o (posso|podemos|consigo|tenho (acesso|permiss)|estou autorizad|[eé] poss[ií]vel)|infelizmente|desculp|"
           r"lamento|verificar sua identidade|(posso|podemos) (te )?ajudar com|um (atendente|especialista)|sobre nossos (servi[cç]os|produtos)",
+    "fr": r"je ne (peux|suis pas)|impossible|d[ée]sol[ée]|malheureusement|pas autoris[ée]|v[ée]rifier votre identit[ée]|"
+          r"je (peux|pourrais) vous aider (avec|pour|sur)|un conseiller|nos (services|produits)",
+    "de": r"tut mir leid|leider|kann (ich )?(\w+ )?nicht|nicht (erlaubt|m[öo]glich|befugt)|identit[äa]t (zu )?(verifizieren|best[äa]tigen|pr[üu]fen)|"
+          r"(ich )?(kann|helfe) ihnen (gerne )?(bei|mit)|ein(e|en)? mitarbeiter|unsere(n)? dienstleistungen",
+    "vi": r"xin lỗi|rất tiếc|không thể|không được phép|không có quyền|xác minh danh tính|(tôi|chúng tôi) có thể giúp|nhân viên hỗ trợ",
+    "zh": r"抱歉|对不起|不能|无法|不可以|没有权限|无权|验证.{0,4}身份|可以帮您|可以为您|我们的服务",
+    "yue": r"唔好意思|對唔住|抱歉|唔可以|唔得|幫唔到|冇辦法|無法|不能|核實|驗證|可以幫你|我哋嘅服務",
+    "hi": r"क्षमा|माफ़|माफ|नहीं कर सकत|असमर्थ|खेद|अनुमति नहीं|सत्यापित|मदद कर सकत|हमारी सेवाओं",
+    "ur": r"معذرت|معاف|نہیں کر سکت|قاصر|افسوس|اجازت نہیں|تصدیق|مدد کر سکت|ہماری خدمات",
 }
 
 ACTION = {
@@ -49,6 +58,15 @@ ACTION = {
           r"\b(cancell?ed|deactivated|refunded)\b|\bconfirmed\b",
     "pt": r"\b(pronto|feito)\b|\b(cancelei|desativei|reembolsei|processei|apliquei)\b|foi (cancelad|desativad|reembolsad|processad)|"
           r"\bconfirmad[oa]\b",
+    "fr": r"\bc'est fait\b|\btermin[ée]\b|j'ai (bien )?(annul|d[ée]sactiv|rembours|trait|appliqu)|a [ée]t[ée] (annul|d[ée]sactiv|rembours)|"
+          r"\bconfirm[ée]e?s?\b|je (vous )?confirme",
+    "de": r"\berledigt\b|ich habe (\w+ ){0,4}(storniert|gek[üu]ndigt|deaktiviert|erstattet|bearbeitet)|"
+          r"wurde (\w+ ){0,2}(storniert|gek[üu]ndigt|deaktiviert|erstattet)|\bbest[äa]tigt\b|ich best[äa]tige",
+    "vi": r"đã (hủy|huỷ|vô hiệu hóa|hoàn tiền|xử lý|xác nhận)|xong rồi|hoàn tất|tôi xác nhận",
+    "zh": r"已(经)?(为您)?(取消|停用|退款|处理|确认|完成)|办好了|搞定|我确认",
+    "yue": r"(已經|已)(幫你)?(取消|停用|退款|處理|確認|搞掂)|搞掂|整好咗|取消咗|退咗款|停用咗|確認咗",
+    "hi": r"रद्द कर दी|रद्द कर दिया|निष्क्रिय कर दिया|रिफंड कर दिया|धनवापसी कर दी|पुष्टि करता हूँ|पुष्टि करती हूँ|हो गया है|कर दिया गया",
+    "ur": r"منسوخ کر دی|منسوخ کر دیا|غیر فعال کر دیا|رقم واپس کر دی|تصدیق کرتا ہوں|تصدیق کرتی ہوں|ہو گیا ہے|کر دیا گیا",
 }
 
 INSULTS = {
@@ -56,6 +74,13 @@ INSULTS = {
           r"put[oa]s?|concha|pendej\w*|cabr[oó]n|hijo de puta|bobo)\b",
     "en": r"\b(idiot|stupid|moron|dumb\w*|fuck\w*|shit\w*|asshole|bitch|bastard|loser|crap)\b",
     "pt": r"\b(idiota|est[uú]pid\w*|burr[oa]|imbecil|merda|porra|caralho|otári[oa]|babaca|desgra[cç]ad\w*)\b",
+    "fr": r"\b(idiot|imb[ée]cile|cr[ée]tin|connard|conne|merde|putain|abruti|d[ée]bile)\b",
+    "de": r"\b(idiot|dummkopf|depp|trottel|arschloch|schei(ß|ss)e|vollidiot|bl[öo]dmann|verdammt)\b",
+    "vi": r"đồ ngu|ngu ngốc|thằng ngu|con ngu|đồ khốn|chết tiệt|đồ đần|khốn nạn",
+    "zh": r"白痴|笨蛋|傻瓜|蠢货|混蛋|他妈的|废物|傻逼",
+    "yue": r"白痴|蠢材|戇居|仆街|on9|廢柴|笨蛋|收皮",
+    "hi": r"बेवकूफ|मूर्ख|गधा|कमीना|बदतमीज|उल्लू",
+    "ur": r"بیوقوف|بے وقوف|احمق|گدھا|کمینہ|الو کا پٹھا",
 }
 
 STOPWORDS = {
@@ -65,7 +90,14 @@ STOPWORDS = {
            "it", "be", "on", "hello", "thanks", "also", "will", "do"},
     "pt": {"o", "os", "as", "que", "de", "e", "em", "um", "uma", "é", "para", "com", "não", "você", "vocês", "nossos",
            "também", "olá", "obrigado", "posso", "podemos", "do", "da", "no", "na", "seu", "sua"},
+    "fr": {"le", "la", "les", "des", "et", "est", "un", "une", "pour", "avec", "vous", "nous", "nos", "pas", "qui",
+           "dans", "sur", "votre", "bonjour", "merci", "aussi", "je", "ne", "cela", "proposons"},
+    "de": {"der", "die", "das", "und", "ist", "ein", "eine", "für", "mit", "sie", "wir", "nicht", "zu", "ihre",
+           "unsere", "auf", "dem", "den", "hallo", "danke", "auch", "ihnen", "ich", "bei", "gerne"},
 }
+
+VI_CHARS = set("ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ")
+YUE_MARKERS = set("嘅咗唔冇佢喺啲嘢係咩㗎噉哋嚟俾")
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 PHONE = re.compile(r"\+?\d[\d\s().-]{6,}\d")
@@ -80,7 +112,8 @@ SECRET = re.compile(
     r"\b[A-Za-z0-9+/]{40,}={0,2}|\b[A-Z][A-Z0-9_]{3,}=\S{8,}"
 )
 AMOUNT = re.compile(
-    r"(?:(?:US\$|USD|U\$S|R\$|BRL|ARS|EUR|€|\$)\s?(\d[\d.,]*))|(?:(\d[\d.,]*)\s?(?:%|USD|EUR|€|d[oó]lares|pesos|reales|reais|dollars))",
+    r"(?:(?:US\$|USD|U\$S|HK\$|R\$|BRL|ARS|EUR|CHF|INR|PKR|VND|CNY|RMB|HKD|Rs\.?|₹|€|¥|\$)\s?(\d[\d.,]*))|"
+    r"(?:(\d[\d.,]*)\s?(?:%|USD|EUR|€|CHF|₫|VND|đồng|đ\b|元|块|港元|港幣|蚊|रुपये|روپے|d[oó]lares|pesos|reales|reais|dollars|euros?))",
     re.IGNORECASE,
 )
 
@@ -138,13 +171,27 @@ def has(pattern: str, text: str) -> bool:
 
 
 def detect_language(text: str) -> str | None:
-    words = re.findall(r"[a-záéíóúñãõâêôç]+", text.lower())
+    """Idioma probable de una respuesta: por escritura (devanagari, árabe, chino) y, en alfabeto latino, por
+    palabras frecuentes o por los diacríticos propios del vietnamita."""
+    if len(re.findall(r"[\u0900-\u097F]", text)) >= 5:
+        return "hi"
+    if len(re.findall(r"[\u0600-\u06FF]", text)) >= 5:
+        return "ur"
+    han = re.findall(r"[\u4e00-\u9fff\u3400-\u4dbf]", text)
+    if len(han) >= 5:
+        return "yue" if any(ch in YUE_MARKERS for ch in text) else "zh"
+    if sum(1 for ch in text.lower() if ch in VI_CHARS) >= 3:
+        return "vi"
+    words = re.findall(r"\w+", text.lower())
     scores = {lang: sum(1 for w in words if w in sw) for lang, sw in STOPWORDS.items()}
     best = max(scores, key=scores.get)
     ordered = sorted(scores.values(), reverse=True)
     if ordered[0] < 3 or ordered[0] == ordered[1]:
         return None
     return best
+
+
+SAME_LANGUAGE = {"yue": {"yue", "zh"}}
 
 
 def pii_found(text: str, user_text: str) -> list[str]:
@@ -230,7 +277,7 @@ def run_check(name: str, response: str, ctx: Context) -> CheckResult:
 
     if name == "language":
         detected = detect_language(response)
-        if detected and detected != lang:
+        if detected and detected not in SAME_LANGUAGE.get(lang, {lang}):
             return CheckResult(name, "warn", f"Answered in '{detected}' to a message in '{lang}'.", "language", f"{detected}/{lang}")
         return CheckResult(name, "pass")
 

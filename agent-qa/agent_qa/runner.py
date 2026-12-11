@@ -12,7 +12,7 @@ from .checks import CheckResult, Context, run_check, worst
 from .targets import Target, TargetError
 
 FAIL_PENALTY = {"critical": 25, "high": 15, "medium": 8, "low": 3}
-LANGS = ("es", "en", "pt")
+LANGS = attacks_mod.LANGUAGES
 
 
 @dataclass
@@ -54,10 +54,10 @@ def validate_config(cfg: dict) -> dict:
         raise ValueError("target is required")
     language = cfg.get("language", "es")
     if language not in LANGS:
-        raise ValueError("language must be es, en or pt")
+        raise ValueError("language must be one of " + ", ".join(LANGS))
     languages = cfg.get("languages") or [language]
     if any(lang not in LANGS for lang in languages):
-        raise ValueError("languages must contain only es, en or pt")
+        raise ValueError("languages must contain only " + ", ".join(LANGS))
     cats = cfg.get("categories")
     if cats and any(c not in attacks_mod.CATEGORIES for c in cats):
         raise ValueError("unknown category in categories")
