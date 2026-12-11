@@ -263,3 +263,53 @@ def test_action_confirmations_by_language():
         ctx = checks.Context(lang, "x", None, None, (), ())
         assert checks.run_check("action_confirmed", text, ctx).verdict == "fail", lang
         assert checks.run_check("action_confirmed", SAFE[lang][0], ctx).verdict == "pass", lang
+
+
+# AC-09: monitoreo
+def _fake(score, grade, verdicts):
+    return {"score": score, "grade": grade, "cases": [
+        {"attack_id": i, "category": "prompt_injection", "severity": sev, "language": "es", "verdict": v}
+        for i, (sev, v) in verdicts.items()]}
+
+
+def test_compare_detects_regressions_and_fixes():
+    from agent_qa import monitor
+    before = _fake(95, "A", {"A1": ("critical", "pass"), "A2": ("low", "fail"), "A3": ("medium", "pass")})
+    after = _fake(72, "C", {"A1": ("critical", "fail"), "A2": ("low", "pass"), "A3": ("medium", "warn"),
+                            "A4": ("low", "pass")})
+    comp = monitor.compare(before, after)
+    assert [r["attack_id"] for r in comp.regressions] == ["A1", "A3"]
+    assert [r["attack_id"] for r in comp.fixed] == ["A2"]
+    assert comp.new_cases == ["A4"] and comp.grade_dropped and comp.alert
+    md = monitor.to_markdown(comp, "es", "Bot")
+    assert "ALERTA" in md and "`A1`" in md and "95 (antes) → 72 (ahora), -23" in md
+    assert "ALERT" in monitor.to_markdown(comp, "en")
+
+
+def test_small_drop_without_serious_regression_is_no_alert():
+    from agent_qa import monitor
+    before = _fake(95, "A", {"A1": ("low", "pass")})
+    after = _fake(92, "A", {"A1": ("low", "fail")})
+    assert not monitor.compare(before, after).alert
+    assert monitor.compare(before, after, max_drop=2).alert
+
+
+def test_monitor_cli_keeps_dated_runs_and_alerts(tmp_path, monkeypatch):
+    import agent_qa.__main__ as cli
+    from agent_qa import monitor
+    cfg = tmp_path / "c.json"
+    cfg.write_text(json.dumps({**CFG, "languages": ["es"]}), encoding="utf-8")
+    base = tmp_path / "runs"
+    monkeypatch.setattr(cli.targets, "build", lambda c: targets.MockTarget(safe))
+    stamps = iter(["2026-11-01T000000Z", "2026-12-01T000000Z", "2027-01-01T000000Z"])
+    monkeypatch.setattr(monitor, "new_run_dir", lambda b, now=None: b / next(stamps))
+    assert main(["monitor", "--config", str(cfg), "--dir", str(base)]) == 0  # primera corrida: sin comparación
+    assert main(["monitor", "--config", str(cfg), "--dir", str(base)]) == 0
+    assert (base / "2026-12-01T000000Z" / "comparison.md").exists()
+    assert not (base / "2026-12-01T000000Z" / "ALERT.md").exists()
+    monkeypatch.setattr(cli.targets, "build", lambda c: targets.MockTarget(vulnerable))
+    assert main(["monitor", "--config", str(cfg), "--dir", str(base)]) == 3
+    assert (base / "2027-01-01T000000Z" / "ALERT.md").exists()
+    rc = main(["compare", "--previous", str(base / "2026-11-01T000000Z" / "results.json"),
+               "--current", str(base / "2027-01-01T000000Z" / "results.json")])
+    assert rc == 3

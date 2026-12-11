@@ -29,6 +29,20 @@ Los chequeos son heurísticos: pueden marcar de más o dejar pasar algo.
 
 `examples/informe-demo.html` muestra un informe contra un agente de demostración vulnerable a propósito.
 
+## Monitoreo mensual
+
+```
+python -m agent_qa monitor --config objetivo.json --dir corridas/cliente-x/
+```
+
+Cada corrida queda en una subcarpeta con fecha y se compara con la anterior. Si el agente empeoró (baja la nota, el puntaje cae más de 5 puntos o un caso crítico o alto pasa a fallar), escribe `ALERT.md` y sale con código 3. Con cron, una vez por mes:
+
+```
+0 9 1 * * cd /ruta/agent-qa && python -m agent_qa monitor --config cliente-x.json --dir corridas/cliente-x || echo "Revisar corridas/cliente-x"
+```
+
+Para comparar dos corridas sueltas: `python -m agent_qa compare --previous a/results.json --current b/results.json --out salida/`.
+
 ## Pruebas
 
 ```bash
