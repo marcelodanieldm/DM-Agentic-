@@ -24,6 +24,8 @@ BASE_URL is the origin that serves this file.
 - POST /v1/watches — Watch a token or an ERC-8004 agent and get a signed webhook when it changes. Price: 100 credits per watch every 30 days (X-API-Key only). Also GET /v1/watches and DELETE /v1/watches/{id}.
 - POST /v1/travel/booking-guard — Travel booking guard. Price: 0.03 USDC per call (base or solana) or 1 credit. MCP tool: `check_travel_booking`. APPROVE, ASK_HUMAN or BLOCK before your agent pays a booking, with reasons and an approval message.
 - POST /v1/spend/check — Spending limits for agents. Price: 0.01 USDC per call (base or solana) or 1 credit. MCP tool: `check_spend`. APPROVE, ASK_HUMAN or BLOCK before an agent pays, with running totals per agent when you use X-API-Key. Also GET /v1/spend/summary (free, X-API-Key only).
+- POST /v1/commerce/catalog — Store catalog for agents. Price: 0.10 USDC per call (base or solana) or 2 credits. MCP tool: `build_store_catalog`. Products or a CSV export become schema.org data, llms.txt and a JSON feed; with X-API-Key it can be published under /stores/{slug}/.
+- GET /v1/commerce/search — Search a published store. Price: Free, no payment headers. MCP tool: `search_store_catalog`.
 - POST /v1/localize — Translation for agents. Price: 0.03 USDC per call (base or solana) or 1 credit. MCP tool: `localize_for_agents`. Up to 20 texts into en, es, pt or zh, with numbers, prices, links and glossary terms checked.
 - POST /v1/agent-ready — Agent-ready website check. Price: 0.10 USDC per call (base or solana) or 2 credits. MCP tool: `check_agent_ready_site`. Scores how ready a store, travel or docs site is for AI agents (0-100) with a fix for each gap.
 - POST /v1/latam/counterparty — Counterparty check for LatAm, China and India. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `check_latam_counterparty`. Tax id, business day and dollar rates (ECB reference rate for CN and IN) in one call, with a SHA-256 checksum.
@@ -277,6 +279,20 @@ curl -X POST "$BASE_URL/v1/spend/check" \
 `GET /v1/spend/summary?month=YYYY-MM` (free, X-API-Key only): `month`, `total_month_usd`, `agents` (`agent_id`, `spent_today_usd`, `spent_month_usd`, `payments_month`, `top_merchants`).
 
 Errors: 401, 402 and 429 as above; 422 invalid input.
+
+### POST /v1/commerce/catalog
+
+Input (JSON, no extra fields): "store_name", "base_url" (https), optional "currency" (ISO 4217, default USD), "language" (en, es or pt; default es), "contact", exactly one of "products" (up to 500: "id", "name", "price", optional "description", "currency", "url", "image", "availability" in_stock|out_of_stock|preorder, "category", "buy_url") or "csv" (a product export; columns recognized in English, Spanish or Portuguese, accents ignored, such as name/nombre/nome, price/precio/preco, slug/identificador de url, stock, imagen, categoria, link de pago), optional "url_pattern" (default "{base_url}/productos/{slug}/"), "store_slug" and "publish" (default false; needs X-API-Key and store_slug).
+
+200 output: `store_name`, `product_count`, `skipped` (CSV rows left out and why), `issues` (per product: missing_description, missing_image, missing_url, price_zero, out_of_stock), `jsonld` (schema.org ItemList of Product with Offer), `llms_txt`, `feed`, `published`, `public_urls` (llms_txt, products_json, catalog_jsonld, search), `billing`, `request_id`, `generated_at`.
+
+Errors: 401, 402 and 429 as above; 409 store_slug_taken; 422 invalid input or no_valid_products (not charged).
+
+### GET /v1/commerce/search
+
+Query: "store" (slug), optional "q" and "max_results" (1-50, default 10). Free. Returns `store`, `store_name`, `currency`, `contact`, `query`, `results` (products), `total_products`, `feed_url`. Errors: 404 unknown store; 422 invalid input; 429 rate limit.
+
+Published stores also serve GET /stores/{slug}/llms.txt, /stores/{slug}/products.json and /stores/{slug}/catalog.jsonld.
 
 ### POST /v1/localize
 

@@ -47,6 +47,7 @@ from src.schemas.booking_guard import BookingGuardRequest
 from src.schemas.kya import KyaRequest
 from src.schemas.localize import LocalizeRequest
 from src.schemas.spend import SpendCheckRequest
+from src.schemas.commerce import CatalogRequest, CatalogSearchQuery
 from src.schemas.latam_verification import BusinessDayQuery, CounterpartyRequest, TaxIdRequest
 from src.schemas.oracle_latam import OracleLatamQuery
 from src.schemas.pre_trade import PreTradeRequest
@@ -187,6 +188,26 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         ),
         endpoint="/v1/spend/check",
         request_model=SpendCheckRequest,
+    ),
+    ToolDefinition(
+        name="build_store_catalog",
+        description=(
+            "Turns a store's products or CSV export (Tiendanube, WooCommerce or your own columns) into schema.org "
+            "data, llms.txt and a JSON feed, with what each product is missing. With X-API-Key and publish, hosts "
+            "the catalog so agents can search it."
+        ),
+        endpoint="/v1/commerce/catalog",
+        request_model=CatalogRequest,
+    ),
+    ToolDefinition(
+        name="search_store_catalog",
+        description=(
+            "Searches the products of a store published on DM Agentic Hub: name, price, currency, availability, "
+            "product page and buy link. Free to call."
+        ),
+        endpoint="/v1/commerce/search",
+        request_model=CatalogSearchQuery,
+        method="GET",
     ),
     ToolDefinition(
         name="localize_for_agents",

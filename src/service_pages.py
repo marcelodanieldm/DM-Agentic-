@@ -6,6 +6,7 @@
 - /travel, /publishers, /localize (y /es, /pt): reservas que pagan con reglas, pago por lectura y traducción
   para agentes (puestos 13, 14 y 15).
 - /spend (y /es, /pt): límites de gasto para agentes que compran (spec 22).
+- /commerce (y /es, /pt): tienda vendible por agentes (spec 23).
 """
 
 from __future__ import annotations
@@ -843,8 +844,127 @@ SPEND = {
     },
 }
 
+COMMERCE = {
+    "en": {
+        "title": "Agent-ready store · Sell when shoppers use AI agents",
+        "tag": "Agent commerce",
+        "eyebrow": "For online stores on Tiendanube, Mercado Pago, WooCommerce or a spreadsheet",
+        "h1": "Your store, <span class=\"mark\">buyable by AI agents</span>.",
+        "lead": "Shoppers are starting to ask ChatGPT and other agents to find and buy for them. We turn your catalog "
+                "into data agents read, with prices, stock and a buy link, host it for them to search, and connect "
+                "your checkout.",
+        "cta": "Get a free check",
+        "fine": "The first check of your store is free. You only pay for the package you choose.",
+        "what_h": "What we set up",
+        "what": [
+            ("Catalog for agents", "Your products with price, currency and stock as schema.org data and llms.txt."),
+            ("Hosted for agents", "Your catalog published on the Hub so agents can search it, even before you touch "
+             "your site."),
+            ("Buy links", "Each product with its page or a direct payment link, for example from Mercado Pago."),
+            ("Agent checkout", "Connection with the agent checkout of Mercado Pago or your store platform."),
+            ("Know Your Agent", "Rules on which agents can buy and from what amount a person reviews."),
+            ("Real test", "A full purchase by an AI agent before going live."),
+        ],
+        "plans": [
+            ("Store", "450", "USD", "One time.", ["Up to 200 products", "Catalog for agents, hosted",
+             "Buy links and checkout connection", "Test purchase by an agent"]),
+            ("Store + KYA", "650", "USD", "One time.", ["Everything in Store", "Know Your Agent rules at checkout",
+             "Limits and review by amount"]),
+            ("Travel", "900", "USD", "One time.", ["Tours, rooms or packages", "Availability for agents",
+             "Booking guard and approvals"]),
+            ("Maintenance", "39", "USD / month", "After any package.", ["Catalog updates every month",
+             "Monthly check and alerts"]),
+        ],
+        "how": [
+            ("Free check", "We measure how agents see your store today and send you the gaps."),
+            ("Catalog", "You send your product export; we publish the catalog for agents."),
+            ("Checkout", "We connect your payment links or the agent checkout of your platform."),
+            ("Test", "An AI agent finds a product and buys it, before going live."),
+        ],
+        "contact_p": "Tell us your store and how many products you sell. We reply within one business day.",
+    },
+    "es": {
+        "title": "Tienda lista para agentes · Vende cuando tus clientes usan agentes de IA",
+        "tag": "Comercio con agentes",
+        "eyebrow": "Para tiendas online en Tiendanube, Mercado Pago, WooCommerce o una planilla",
+        "h1": "Tu tienda, <span class=\"mark\">vendible por agentes de IA</span>.",
+        "lead": "Los compradores ya empiezan a pedirle a ChatGPT y otros agentes que busquen y compren por ellos. "
+                "Convertimos tu catálogo en datos que los agentes leen, con precio, stock y link de compra, lo "
+                "publicamos para que lo encuentren y conectamos tu cobro.",
+        "cta": "Pedir el diagnóstico gratis",
+        "fine": "El primer diagnóstico de tu tienda es gratis. Solo pagas el paquete que elijas.",
+        "what_h": "Qué dejamos armado",
+        "what": [
+            ("Catálogo para agentes", "Tus productos con precio, moneda y stock en datos schema.org y llms.txt."),
+            ("Publicado para agentes", "Tu catálogo en el Hub para que los agentes lo busquen, aunque todavía no "
+             "toques tu sitio."),
+            ("Links de compra", "Cada producto con su página o un link de pago directo, por ejemplo de Mercado Pago."),
+            ("Cobro con agentes", "Conexión con el checkout para agentes de Mercado Pago o de tu plataforma."),
+            ("Conoce a tu agente", "Reglas sobre qué agentes pueden comprar y desde qué monto revisa una persona."),
+            ("Prueba real", "Una compra completa hecha por un agente de IA antes de salir."),
+        ],
+        "plans": [
+            ("Tienda", "450", "USD", "Pago único.", ["Hasta 200 productos", "Catálogo para agentes, publicado",
+             "Links de compra y conexión del cobro", "Compra de prueba con un agente"]),
+            ("Tienda + KYA", "650", "USD", "Pago único.", ["Todo lo de Tienda", "Reglas de Conoce a tu agente en el "
+             "cobro", "Límites y revisión por monto"]),
+            ("Turismo", "900", "USD", "Pago único.", ["Excursiones, habitaciones o paquetes",
+             "Disponibilidad para agentes", "Control de pago de reservas y aprobaciones"]),
+            ("Mantenimiento", "39", "USD / mes", "Después de cualquier paquete.", ["Actualización del catálogo cada "
+             "mes", "Medición mensual y alertas"]),
+        ],
+        "how": [
+            ("Diagnóstico gratis", "Medimos cómo ven hoy tu tienda los agentes y te mandamos lo que falta."),
+            ("Catálogo", "Nos mandas la exportación de productos; publicamos el catálogo para agentes."),
+            ("Cobro", "Conectamos tus links de pago o el checkout para agentes de tu plataforma."),
+            ("Prueba", "Un agente de IA encuentra un producto y lo compra, antes de salir."),
+        ],
+        "contact_p": "Cuéntanos cuál es tu tienda y cuántos productos vendes. Te respondemos en un día hábil.",
+    },
+    "pt": {
+        "title": "Loja pronta para agentes · Venda quando seus clientes usam agentes de IA",
+        "tag": "Comércio com agentes",
+        "eyebrow": "Para lojas online na Nuvemshop, Mercado Pago, WooCommerce ou uma planilha",
+        "h1": "Sua loja, <span class=\"mark\">comprável por agentes de IA</span>.",
+        "lead": "Os compradores já começam a pedir ao ChatGPT e a outros agentes que busquem e comprem por eles. "
+                "Transformamos seu catálogo em dados que os agentes leem, com preço, estoque e link de compra, "
+                "publicamos para que o encontrem e conectamos sua cobrança.",
+        "cta": "Pedir o diagnóstico grátis",
+        "fine": "O primeiro diagnóstico da sua loja é grátis. Você só paga o pacote que escolher.",
+        "what_h": "O que deixamos pronto",
+        "what": [
+            ("Catálogo para agentes", "Seus produtos com preço, moeda e estoque em dados schema.org e llms.txt."),
+            ("Publicado para agentes", "Seu catálogo no Hub para os agentes buscarem, mesmo antes de mexer no seu "
+             "site."),
+            ("Links de compra", "Cada produto com sua página ou um link de pagamento direto, por exemplo do Mercado "
+             "Pago."),
+            ("Cobrança com agentes", "Conexão com o checkout para agentes do Mercado Pago ou da sua plataforma."),
+            ("Conheça seu agente", "Regras sobre quais agentes podem comprar e a partir de qual valor uma pessoa "
+             "revisa."),
+            ("Teste real", "Uma compra completa feita por um agente de IA antes de entrar no ar."),
+        ],
+        "plans": [
+            ("Loja", "450", "USD", "Pagamento único.", ["Até 200 produtos", "Catálogo para agentes, publicado",
+             "Links de compra e conexão da cobrança", "Compra de teste com um agente"]),
+            ("Loja + KYA", "650", "USD", "Pagamento único.", ["Tudo da Loja", "Regras de Conheça seu agente na "
+             "cobrança", "Limites e revisão por valor"]),
+            ("Turismo", "900", "USD", "Pagamento único.", ["Passeios, quartos ou pacotes",
+             "Disponibilidade para agentes", "Controle de pagamento de reservas e aprovações"]),
+            ("Manutenção", "39", "USD / mês", "Depois de qualquer pacote.", ["Atualização do catálogo todo mês",
+             "Medição mensal e alertas"]),
+        ],
+        "how": [
+            ("Diagnóstico grátis", "Medimos como os agentes veem sua loja hoje e enviamos o que falta."),
+            ("Catálogo", "Você envia a exportação de produtos; publicamos o catálogo para agentes."),
+            ("Cobrança", "Conectamos seus links de pagamento ou o checkout para agentes da sua plataforma."),
+            ("Teste", "Um agente de IA encontra um produto e compra, antes de entrar no ar."),
+        ],
+        "contact_p": "Conte qual é a sua loja e quantos produtos você vende. Respondemos em um dia útil.",
+    },
+}
+
 PAGES = {"ready": READY, "staff": STAFF, "kya": KYA, "travel": TRAVEL, "publishers": PUBLISHERS,
-         "localize": LOCALIZE, "spend": SPEND}
+         "localize": LOCALIZE, "spend": SPEND, "commerce": COMMERCE}
 
 
 def render(page: str, lang: str, contact_url: str) -> str:
