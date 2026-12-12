@@ -48,6 +48,7 @@ from src.schemas.kya import KyaRequest
 from src.schemas.localize import LocalizeRequest
 from src.schemas.spend import SpendCheckRequest
 from src.schemas.commerce import CatalogRequest, CatalogSearchQuery
+from src.schemas.quality import QualityReportRequest
 from src.schemas.latam_verification import BusinessDayQuery, CounterpartyRequest, TaxIdRequest
 from src.schemas.oracle_latam import OracleLatamQuery
 from src.schemas.pre_trade import PreTradeRequest
@@ -208,6 +209,17 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         endpoint="/v1/commerce/search",
         request_model=CatalogSearchQuery,
         method="GET",
+    ),
+    ToolDefinition(
+        name="agent_quality_report",
+        description=(
+            "Weekly quality report for a customer service or sales agent: send a week of conversations (your own "
+            "format or a Chatwoot export) and the business's knowledge base. Returns resolved, handed-off and sales "
+            "counts, answers with invented data, questions the agent could not answer, a 0-100 score, alerts and a "
+            "report text ready for WhatsApp or email."
+        ),
+        endpoint="/v1/quality/report",
+        request_model=QualityReportRequest,
     ),
     ToolDefinition(
         name="localize_for_agents",

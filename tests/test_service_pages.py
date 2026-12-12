@@ -33,6 +33,9 @@ PAGES = {
     "/commerce": ("en", ["450", "650", "900", "39"]),
     "/commerce/es": ("es", ["450", "650", "900", "39"]),
     "/commerce/pt": ("pt-BR", ["450", "650", "900", "39"]),
+    "/quality": ("en", ["29", "79"]),
+    "/quality/es": ("es", ["29", "79"]),
+    "/quality/pt": ("pt-BR", ["29", "79"]),
 }
 
 
@@ -55,7 +58,7 @@ async def test_ac02_each_language_links_its_form(client: httpx.AsyncClient) -> N
     for suffix, lang in (("", "en"), ("/es", "es"), ("/pt", "pt")):
         url = getattr(settings, f"proposal_contact_url_{lang}")
         assert url.startswith("https://form.jotform.com/")
-        for page in ("ready", "staff", "kya", "travel", "publishers", "localize", "spend", "commerce"):
+        for page in ("ready", "staff", "kya", "travel", "publishers", "localize", "spend", "commerce", "quality"):
             assert f'href="{url}"' in (await client.get(f"/{page}{suffix}")).text
 
 
@@ -73,5 +76,5 @@ async def test_ac03_roles_schema_and_landing(client: httpx.AsyncClient) -> None:
     paths = set((await client.get("/openapi.json")).json()["paths"])
     assert not paths & set(PAGES)
     landing = (await client.get("/", headers={"Accept": "text/html"})).text
-    for page in ("ready", "staff", "kya", "travel", "publishers", "localize", "spend", "commerce"):
+    for page in ("ready", "staff", "kya", "travel", "publishers", "localize", "spend", "commerce", "quality"):
         assert f'href="/{page}"' in landing

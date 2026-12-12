@@ -89,6 +89,11 @@ SERVICE_COPY: dict[str, tuple[str, str, str]] = {
         "Free search in store catalogs published on the Hub: price, availability and buy link.",
         "var(--green)",
     ),
+    "/v1/quality/report": (
+        "Agent quality report",
+        "A week of conversations becomes a score, invented answers, unanswered questions and a report for WhatsApp.",
+        "var(--coral)",
+    ),
     "/v1/localize": (
         "Translation for agents",
         "Product and travel texts in English, Spanish, Portuguese or Chinese, with prices and links checked.",
