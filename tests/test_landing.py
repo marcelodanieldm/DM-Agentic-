@@ -107,3 +107,35 @@ def test_lp08_empty_price_variable_means_no_price(monkeypatch: pytest.MonkeyPatc
 
     assert settings.credits_pack_price_usd == 0
     assert settings.checkout_url is None
+
+
+@pytest.mark.parametrize(("path", "lang", "text", "suffix"), [
+    ("/es", "es-419", "Servicios para agentes de IA", "/es"),
+    ("/pt", "pt-BR", "Serviços para agentes de IA", "/pt"),
+])
+async def test_lp09_spanish_and_portuguese_pages(
+    app_factory: Callable[..., FastAPI], path: str, lang: str, text: str, suffix: str
+) -> None:
+    async with make_client(app_factory(credits_checkout_url=CHECKOUT)) as http:
+        response = await http.get(path)
+
+    assert response.status_code == 200
+    html = response.text
+    assert f'<html lang="{lang}">' in html and text in html
+    assert "<script" not in html.lower() and "{{" not in html and "[COUNT" not in html
+    for route, price in PRICING.items():
+        assert route in html, route
+        if not price.is_free:
+            assert f"{price.usdc:f} <small>USDC</small>" in html, route
+    assert f'href="/kya{suffix}"' in html and f'href="/quality{suffix}"' in html
+    assert 'hreflang="en" href="/"' in html and 'aria-current="true"' in html
+
+
+async def test_lp10_catalog_is_grouped_by_area(app_factory: Callable[..., FastAPI]) -> None:
+    from src.landing import AREAS, SERVICE_COPY
+
+    html = (await page(app_factory)).text
+    assert set(SERVICE_COPY) == set(PRICING)
+    for area_id, *_ in AREAS:
+        assert f'id="f-{area_id}"' in html and f'class="card a-{area_id}' in html
+    assert "Done-for-you package" in html and "From 450 USD" in html

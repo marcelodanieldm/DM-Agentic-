@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Alcance | Core Gateway (`GET /`, respuesta `402`) |
-| Versión | 1.0.0 |
+| Versión | 1.1.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Depende de | Specs 00 (1.4.0), 05 y 06 |
 | Archivos | `src/config.py`, `src/gateway.py`, `src/schemas/gateway.py`, `src/landing.py`, `src/static/landing.html` |
@@ -56,14 +56,19 @@ Un único HTML sin JavaScript obligatorio, con CSS propio. Solo carga, de afuera
 
 Recursos gráficos: el logo de DM Global y mosaicos geométricos con los cinco colores.
 
+**Idiomas (1.1.0).** `GET /` (con `Accept: text/html`) en inglés; `GET /es` en español latino (`es-419`, «tú») y `GET /pt` en portugués de Brasil (`pt-BR`). Los textos viven en `src/landing_i18n.py`; la plantilla `src/static/landing.html` solo tiene marcadores `{{t.clave}}`. Selector EN / ES / PT en el encabezado, como en dmglobal.tech, y `hreflang` para las tres. Los paquetes enlazan a la página de servicio en el mismo idioma (`/kya/es`, `/quality/pt`).
+
 **Secciones, en orden.**
-1. Encabezado: logo, navegación (Services, How to pay, Pricing, For agents) y botón de compra.
-2. Portada: título, bajada sobre los dos modos de pago y la regla "only charged on 200", botones de compra y de `llms.txt`, y un mosaico.
-3. Services: una tarjeta por ruta de `PRICING`, con precio USDC, créditos, herramienta MCP y una descripción. Se arma desde `PRICING` y `TOOL_DEFINITIONS`, así que no puede quedar desactualizada.
-4. How to pay: x402 en tres pasos y créditos en tres pasos, con un ejemplo de `402`.
-5. Pricing: el paquete de créditos, cuántas llamadas rinde en cada ruta paga, el precio si está configurado y el botón de compra.
-6. For agents: endpoint MCP, `/.well-known/mcp.json`, `/llms.txt`, `/openapi.json` y `/mcp/tools`.
-7. Pie: DM Global, versión del servicio y link a `/health`.
+1. Encabezado: logo, navegación (Catalog, For businesses, How to pay, Pricing, For agents), selector de idioma y botón de compra.
+2. Portada: título, bajada con la cantidad de servicios y las cuatro áreas, botón al catálogo y de compra, un mosaico y dos caminos: «construyo un agente» (al catálogo) y «tengo un negocio» (a los paquetes).
+3. Cuatro áreas, en tarjetas de color pleno como «Three pieces that work together» de dmglobal.tech: Trust and payments (azul), Quality and safety (coral), Commerce and travel (amarillo), LatAm and Asia data (verde). Cada una con el problema, el resultado y un enlace que filtra el catálogo.
+4. Catálogo: una tarjeta por ruta de `PRICING`, ordenadas por área, con etiqueta de área, precio USDC y créditos, qué hace, «Use it when», «Returns», método y ruta, herramienta MCP y, si existe, el enlace al paquete hecho con el cliente. Filtro por área con botones de radio y CSS, sin JavaScript. Se arma desde `PRICING` y `TOOL_DEFINITIONS`; cada ruta debe tener su ficha en `SERVICE_COPY`.
+5. Por qué una sola puerta: panel comparativo «The usual way» / «With DM Agentic Hub», como «The usual approach / The DM Global method».
+6. For businesses: los paquetes agrupados en tres objetivos (vender a agentes, controlar lo que pagan, que los agentes propios trabajen bien), con el precio de entrada calculado de cada página de servicio: el plan más barato que no sea un abono mensual, o el abono si es lo único.
+7. How to pay: x402 en tres pasos y créditos en tres pasos, con un ejemplo de `402`.
+8. Pricing: el paquete de créditos, cuántas llamadas rinde en cada ruta paga, el precio si está configurado y el botón de compra.
+9. For agents: endpoint MCP, `/.well-known/mcp.json`, `/llms.txt`, `/openapi.json` y `/mcp/tools`.
+10. Pie: DM Global, versión del servicio y link a `/health`.
 
 **Botón de compra.** Con `CREDITS_CHECKOUT_URL` configurada, todos los botones de compra apuntan a esa URL. Sin ella, dicen `Get credits` y apuntan a `https://dmglobal.tech`.
 
@@ -82,3 +87,5 @@ Todo valor dinámico se escapa como HTML.
 - [ ] **LP-05** Con `CREDITS_PACK_PRICE_USD = 29` la página muestra `$29`; con `0` no muestra precio.
 - [ ] **LP-06** La página no contiene texto en español (spec 06) y no carga scripts.
 - [ ] **LP-07** Una URL de compra con `"` o `<` se escapa.
+- [ ] **LP-09** `/es` y `/pt` responden con su idioma, todas las rutas con su precio, sin scripts ni marcadores, y enlazan a las páginas de servicio en su idioma.
+- [ ] **LP-10** Toda ruta de `PRICING` tiene ficha en `SERVICE_COPY` y el catálogo trae las cuatro áreas con su filtro.
