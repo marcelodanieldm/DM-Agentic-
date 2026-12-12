@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.17.0"
+    "version": "1.18.0"
   },
   "paths": {
     "/health": {
@@ -2085,6 +2085,126 @@
         }
       }
     },
+    "/v1/quality/report": {
+      "post": {
+        "tags": [
+          "Services"
+        ],
+        "summary": "Weekly quality report for a customer service or sales agent",
+        "description": "Reads a week of conversations (your own format or a Chatwoot export) and the business's knowledge base. Returns resolved, handed-off and sales counts, answers with invented data (a sample audited with Gemini), questions the agent could not answer, a 0-100 score, alerts against the previous week and a report text ready for WhatsApp or email. Nothing is stored. Costs 0.25 USDC via x402 (`X-Payment-Tx`) or 5 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "operationId": "quality_report_v1_quality_report_post",
+        "parameters": [
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prepaid API key.",
+              "title": "X-Api-Key"
+            },
+            "description": "Prepaid API key."
+          },
+          {
+            "name": "X-Payment-Tx",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
+              "title": "X-Payment-Tx"
+            },
+            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualityReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityReportResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment missing or invalid, or not enough credits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequiredResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input, or no conversation with messages. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gemini did not answer any audit batch. Not charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/spend/check": {
       "post": {
         "tags": [
@@ -3700,6 +3820,52 @@
         ],
         "title": "ChinaAdaptResponse"
       },
+      "Conversation": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "resolved",
+              "handed_off",
+              "open"
+            ],
+            "title": "Status",
+            "default": "resolved"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "none",
+              "sale",
+              "booking"
+            ],
+            "title": "Outcome",
+            "default": "none"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Messages"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "messages"
+        ],
+        "title": "Conversation"
+      },
       "CounterpartyRequest": {
         "properties": {
           "country": {
@@ -3891,6 +4057,42 @@
           "request_id"
         ],
         "title": "ErrorResponse"
+      },
+      "FlaggedAnswer": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "title": "Conversation Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "faithfulness_score": {
+            "type": "number",
+            "title": "Faithfulness Score"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "question",
+          "answer",
+          "faithfulness_score",
+          "flags"
+        ],
+        "title": "FlaggedAnswer"
       },
       "HTTPValidationError": {
         "properties": {
@@ -4542,6 +4744,104 @@
         ],
         "title": "McpToolsResponse"
       },
+      "Message": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "agent",
+              "human"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "text"
+        ],
+        "title": "Message"
+      },
+      "Metrics": {
+        "properties": {
+          "conversations": {
+            "type": "integer",
+            "title": "Conversations"
+          },
+          "resolved": {
+            "type": "integer",
+            "title": "Resolved"
+          },
+          "handed_off": {
+            "type": "integer",
+            "title": "Handed Off"
+          },
+          "open": {
+            "type": "integer",
+            "title": "Open"
+          },
+          "sales": {
+            "type": "integer",
+            "title": "Sales"
+          },
+          "bookings": {
+            "type": "integer",
+            "title": "Bookings"
+          },
+          "self_resolved_rate": {
+            "type": "number",
+            "title": "Self Resolved Rate"
+          },
+          "handoff_rate": {
+            "type": "number",
+            "title": "Handoff Rate"
+          },
+          "agent_answers": {
+            "type": "integer",
+            "title": "Agent Answers"
+          },
+          "audited_answers": {
+            "type": "integer",
+            "title": "Audited Answers"
+          },
+          "invented_answers": {
+            "type": "integer",
+            "title": "Invented Answers"
+          },
+          "invented_rate": {
+            "type": "number",
+            "title": "Invented Rate"
+          },
+          "unanswered_questions": {
+            "type": "integer",
+            "title": "Unanswered Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversations",
+          "resolved",
+          "handed_off",
+          "open",
+          "sales",
+          "bookings",
+          "self_resolved_rate",
+          "handoff_rate",
+          "agent_answers",
+          "audited_answers",
+          "invented_answers",
+          "invented_rate",
+          "unanswered_questions"
+        ],
+        "title": "Metrics"
+      },
       "OracleLatamResponse": {
         "properties": {
           "country": {
@@ -4903,6 +5203,52 @@
         ],
         "title": "PreTradeResponse"
       },
+      "PreviousWeek": {
+        "properties": {
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score"
+          },
+          "invented_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invented Rate"
+          },
+          "self_resolved_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Resolved Rate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PreviousWeek"
+      },
       "ProductIssue": {
         "properties": {
           "id": {
@@ -4930,6 +5276,258 @@
           "issues"
         ],
         "title": "ProductIssue"
+      },
+      "QualityAlert": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "quality_drop",
+              "invented_up",
+              "resolution_down",
+              "invented_high"
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "QualityAlert"
+      },
+      "QualityReportRequest": {
+        "properties": {
+          "agent_name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Agent Name",
+            "default": "Agent"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "es",
+              "pt"
+            ],
+            "title": "Language",
+            "default": "es"
+          },
+          "period_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Label"
+          },
+          "knowledge_base": {
+            "type": "string",
+            "maxLength": 30000,
+            "minLength": 1,
+            "title": "Knowledge Base"
+          },
+          "conversations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Conversation"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversations"
+          },
+          "chatwoot": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chatwoot"
+          },
+          "sale_labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Sale Labels"
+          },
+          "booking_labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Booking Labels"
+          },
+          "audit": {
+            "type": "boolean",
+            "title": "Audit",
+            "default": true
+          },
+          "audit_sample": {
+            "type": "integer",
+            "maximum": 40.0,
+            "minimum": 1.0,
+            "title": "Audit Sample",
+            "default": 20
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviousWeek"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "knowledge_base"
+        ],
+        "title": "QualityReportRequest",
+        "examples": [
+          {
+            "agent_name": "Sales agent",
+            "conversations": [
+              {
+                "id": "c1",
+                "messages": [
+                  {
+                    "role": "customer",
+                    "text": "How much is the Iguazu tour?"
+                  },
+                  {
+                    "role": "agent",
+                    "text": "It is 89 USD per person, with hotel pickup."
+                  }
+                ],
+                "outcome": "booking",
+                "status": "resolved"
+              }
+            ],
+            "knowledge_base": "Iguazu day tour: 89 USD per person, daily at 8:00. Hotel pickup included.",
+            "language": "es"
+          }
+        ]
+      },
+      "QualityReportResponse": {
+        "properties": {
+          "agent_name": {
+            "type": "string",
+            "title": "Agent Name"
+          },
+          "period_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Label"
+          },
+          "quality_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Quality Score"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/Metrics"
+          },
+          "flagged_answers": {
+            "items": {
+              "$ref": "#/components/schemas/FlaggedAnswer"
+            },
+            "type": "array",
+            "title": "Flagged Answers"
+          },
+          "unanswered": {
+            "items": {
+              "$ref": "#/components/schemas/UnansweredQuestion"
+            },
+            "type": "array",
+            "title": "Unanswered"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/QualityAlert"
+            },
+            "type": "array",
+            "title": "Alerts"
+          },
+          "audit_incomplete": {
+            "type": "boolean",
+            "title": "Audit Incomplete"
+          },
+          "report_text": {
+            "type": "string",
+            "title": "Report Text"
+          },
+          "skipped_conversations": {
+            "type": "integer",
+            "title": "Skipped Conversations"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent_name",
+          "period_label",
+          "quality_score",
+          "metrics",
+          "flagged_answers",
+          "unanswered",
+          "alerts",
+          "audit_incomplete",
+          "report_text",
+          "skipped_conversations",
+          "billing",
+          "request_id",
+          "generated_at"
+        ],
+        "title": "QualityReportResponse"
       },
       "ReadyCheck": {
         "properties": {
@@ -5915,6 +6513,33 @@
           "active"
         ],
         "title": "TrustChecks"
+      },
+      "UnansweredQuestion": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "title": "Conversation Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "agent_did_not_know",
+              "handed_off"
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "question",
+          "reason"
+        ],
+        "title": "UnansweredQuestion"
       },
       "ValidationError": {
         "properties": {

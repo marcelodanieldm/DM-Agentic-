@@ -7,6 +7,7 @@
   para agentes (puestos 13, 14 y 15).
 - /spend (y /es, /pt): límites de gasto para agentes que compran (spec 22).
 - /commerce (y /es, /pt): tienda vendible por agentes (spec 23).
+- /quality (y /es, /pt): tablero de calidad del agente (spec 24).
 """
 
 from __future__ import annotations
@@ -963,8 +964,124 @@ COMMERCE = {
     },
 }
 
+QUALITY = {
+    "en": {
+        "title": "Agent quality report · Know if your WhatsApp agent sells well",
+        "tag": "Agent quality",
+        "eyebrow": "For businesses with a sales or support agent on WhatsApp, Instagram or web chat",
+        "h1": "Does your agent sell well, <span class=\"mark\">or does it make things up?</span>",
+        "lead": "Every week you get a simple report on your AI agent: how many conversations it handled and closed, "
+                "how many it passed to a person, what it sold, which answers had invented data and which questions "
+                "it could not answer.",
+        "cta": "Ask for a sample report",
+        "fine": "Free for 3 months with every WhatsApp agent from DM Global. We read conversations only with your "
+                "permission and store nothing.",
+        "what_h": "What you see every week",
+        "what": [
+            ("Handled and closed", "Conversations the agent solved on its own and the ones passed to a person."),
+            ("Sales and bookings", "What the agent closed, counted from your Chatwoot labels."),
+            ("Invented answers", "Prices, schedules or policies that are not in your knowledge base, with the "
+             "exact answer."),
+            ("Unanswered questions", "What customers asked and the agent did not know, ready to add to its base."),
+            ("Score and alerts", "A score from 0 to 100 and an alert when quality drops from one week to the next."),
+            ("Report on WhatsApp", "The summary arrives on WhatsApp and by email, in Spanish, Portuguese or "
+             "English."),
+        ],
+        "plans": [
+            ("Basic", "29", "USD / month", "Cancel anytime.", ["One agent", "Up to 2,000 conversations a month",
+             "Weekly report on WhatsApp and email", "Quality alerts"]),
+            ("Pro", "79", "USD / month", "Cancel anytime.", ["Up to 3 agents", "Everything in Basic",
+             "Monthly review with DM Global", "Knowledge base updates"]),
+        ],
+        "how": [
+            ("Connect", "We connect your Chatwoot inbox with your permission."),
+            ("Knowledge base", "You give us what is true: prices, schedules, policies."),
+            ("Weekly review", "Every Monday we review the week and audit a sample of answers."),
+            ("Report", "You get the score, the invented answers and the questions to add."),
+        ],
+        "contact_p": "Tell us which agent you use and how many conversations it handles. We reply within one "
+                     "business day.",
+    },
+    "es": {
+        "title": "Informe de calidad del agente · Sabe si tu agente de WhatsApp vende bien",
+        "tag": "Calidad del agente",
+        "eyebrow": "Para negocios con un agente de ventas o atención en WhatsApp, Instagram o el chat web",
+        "h1": "¿Tu agente vende bien <span class=\"mark\">o inventa?</span>",
+        "lead": "Cada semana recibes un informe simple de tu agente de IA: cuántas conversaciones atendió y "
+                "resolvió, cuántas pasó a una persona, qué vendió, qué respuestas tenían datos inventados y qué "
+                "preguntas no supo responder.",
+        "cta": "Pedir un informe de muestra",
+        "fine": "Gratis 3 meses con cada agente de WhatsApp de DM Global. Leemos las conversaciones solo con tu "
+                "permiso y no guardamos nada.",
+        "what_h": "Qué ves cada semana",
+        "what": [
+            ("Atendidas y resueltas", "Las conversaciones que el agente resolvió solo y las que pasó a una "
+             "persona."),
+            ("Ventas y reservas", "Lo que cerró el agente, contado con las etiquetas de tu Chatwoot."),
+            ("Respuestas inventadas", "Precios, horarios o políticas que no están en tu base, con la respuesta "
+             "exacta."),
+            ("Preguntas sin respuesta", "Lo que preguntaron los clientes y el agente no supo, listo para sumar a "
+             "su base."),
+            ("Puntaje y alertas", "Un puntaje de 0 a 100 y una alerta cuando la calidad baja de una semana a otra."),
+            ("Informe por WhatsApp", "El resumen llega por WhatsApp y por correo, en español, portugués o inglés."),
+        ],
+        "plans": [
+            ("Básico", "29", "USD / mes", "Cancelas cuando quieras.", ["Un agente", "Hasta 2.000 conversaciones "
+             "al mes", "Informe semanal por WhatsApp y correo", "Alertas de calidad"]),
+            ("Pro", "79", "USD / mes", "Cancelas cuando quieras.", ["Hasta 3 agentes", "Todo lo del Básico",
+             "Revisión mensual con DM Global", "Actualización de la base de conocimiento"]),
+        ],
+        "how": [
+            ("Conexión", "Conectamos tu bandeja de Chatwoot con tu permiso."),
+            ("Base de conocimiento", "Nos das lo que es cierto: precios, horarios, políticas."),
+            ("Revisión semanal", "Cada lunes revisamos la semana y auditamos una muestra de respuestas."),
+            ("Informe", "Recibes el puntaje, las respuestas inventadas y las preguntas para sumar."),
+        ],
+        "contact_p": "Cuéntanos qué agente usas y cuántas conversaciones atiende. Te respondemos en un día hábil.",
+    },
+    "pt": {
+        "title": "Relatório de qualidade do agente · Saiba se seu agente de WhatsApp vende bem",
+        "tag": "Qualidade do agente",
+        "eyebrow": "Para negócios com um agente de vendas ou atendimento no WhatsApp, Instagram ou chat do site",
+        "h1": "Seu agente vende bem <span class=\"mark\">ou inventa?</span>",
+        "lead": "Toda semana você recebe um relatório simples do seu agente de IA: quantas conversas atendeu e "
+                "resolveu, quantas passou para uma pessoa, o que vendeu, quais respostas tinham dados inventados e "
+                "quais perguntas não soube responder.",
+        "cta": "Pedir um relatório de exemplo",
+        "fine": "Grátis por 3 meses com cada agente de WhatsApp da DM Global. Lemos as conversas só com sua "
+                "permissão e não guardamos nada.",
+        "what_h": "O que você vê toda semana",
+        "what": [
+            ("Atendidas e resolvidas", "As conversas que o agente resolveu sozinho e as que passou para uma "
+             "pessoa."),
+            ("Vendas e reservas", "O que o agente fechou, contado com as etiquetas do seu Chatwoot."),
+            ("Respostas inventadas", "Preços, horários ou políticas que não estão na sua base, com a resposta "
+             "exata."),
+            ("Perguntas sem resposta", "O que os clientes perguntaram e o agente não soube, pronto para entrar na "
+             "base."),
+            ("Pontuação e alertas", "Uma pontuação de 0 a 100 e um alerta quando a qualidade cai de uma semana "
+             "para outra."),
+            ("Relatório no WhatsApp", "O resumo chega no WhatsApp e por e-mail, em português, espanhol ou inglês."),
+        ],
+        "plans": [
+            ("Básico", "29", "USD / mês", "Cancele quando quiser.", ["Um agente", "Até 2.000 conversas por mês",
+             "Relatório semanal no WhatsApp e por e-mail", "Alertas de qualidade"]),
+            ("Pro", "79", "USD / mês", "Cancele quando quiser.", ["Até 3 agentes", "Tudo do Básico",
+             "Revisão mensal com a DM Global", "Atualização da base de conhecimento"]),
+        ],
+        "how": [
+            ("Conexão", "Conectamos sua caixa do Chatwoot com sua permissão."),
+            ("Base de conhecimento", "Você nos passa o que é verdade: preços, horários, políticas."),
+            ("Revisão semanal", "Toda segunda revisamos a semana e auditamos uma amostra de respostas."),
+            ("Relatório", "Você recebe a pontuação, as respostas inventadas e as perguntas para incluir."),
+        ],
+        "contact_p": "Conte qual agente você usa e quantas conversas ele atende. Respondemos em um dia útil.",
+    },
+}
+
 PAGES = {"ready": READY, "staff": STAFF, "kya": KYA, "travel": TRAVEL, "publishers": PUBLISHERS,
-         "localize": LOCALIZE, "spend": SPEND, "commerce": COMMERCE}
+         "localize": LOCALIZE, "spend": SPEND, "commerce": COMMERCE,
+         "quality": QUALITY}
 
 
 def render(page: str, lang: str, contact_url: str) -> str:

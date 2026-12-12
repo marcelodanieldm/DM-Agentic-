@@ -50,7 +50,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.17.0"
+SERVICE_VERSION = "1.18.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
@@ -90,6 +90,7 @@ PRICING: dict[str, RoutePrice] = {
     "/v1/spend/check": RoutePrice(usdc=Decimal("0.01"), credits=1),
     "/v1/commerce/catalog": RoutePrice(usdc=Decimal("0.10"), credits=2),
     "/v1/commerce/search": RoutePrice(usdc=Decimal("0"), credits=0),
+    "/v1/quality/report": RoutePrice(usdc=Decimal("0.25"), credits=5),
     "/v1/travel-bridge": RoutePrice(usdc=Decimal("0"), credits=0),
 }
 
@@ -114,6 +115,7 @@ _MESSAGES: dict[str, str] = {
     "invalid_query": "A query parameter is invalid. Not charged.",
     "store_slug_taken": "This store slug belongs to another API key. Choose another one. Not charged.",
     "no_valid_products": "No valid products were found: each needs a name and a price. Not charged.",
+    "no_conversations": "No conversation with messages was found. Not charged.",
 }
 
 _BASE_TX_HASH = re.compile(r"0x[0-9a-fA-F]{64}")
@@ -542,7 +544,7 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     from src import identity, mcp_server, qa_page, service_pages, watches, webhooks
     from src.modules import (
         agent_ready, agent_trust, audit_llm, booking_guard, commerce, kya, latam_verification, localize,
-        oracle_latam, pre_trade, spend, tourism, travel_bridge,
+        oracle_latam, pre_trade, quality, spend, tourism, travel_bridge,
     )
     from src.services.safe_fetch import system_resolver
     from src.services.spend_store import SpendStore
@@ -601,6 +603,6 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     app.include_router(watches.router)
     app.include_router(commerce.public_router)
     for module in (pre_trade, audit_llm, oracle_latam, tourism, agent_trust, kya, latam_verification, agent_ready,
-                   booking_guard, commerce, localize, spend, travel_bridge):
+                   booking_guard, commerce, localize, quality, spend, travel_bridge):
         app.include_router(module.router)
     return app

@@ -26,6 +26,7 @@ BASE_URL is the origin that serves this file.
 - POST /v1/spend/check — Spending limits for agents. Price: 0.01 USDC per call (base or solana) or 1 credit. MCP tool: `check_spend`. APPROVE, ASK_HUMAN or BLOCK before an agent pays, with running totals per agent when you use X-API-Key. Also GET /v1/spend/summary (free, X-API-Key only).
 - POST /v1/commerce/catalog — Store catalog for agents. Price: 0.10 USDC per call (base or solana) or 2 credits. MCP tool: `build_store_catalog`. Products or a CSV export become schema.org data, llms.txt and a JSON feed; with X-API-Key it can be published under /stores/{slug}/.
 - GET /v1/commerce/search — Search a published store. Price: Free, no payment headers. MCP tool: `search_store_catalog`.
+- POST /v1/quality/report — Agent quality report. Price: 0.25 USDC per call (base or solana) or 5 credits. MCP tool: `agent_quality_report`. A week of conversations (own format or Chatwoot) and a knowledge base become a score, invented answers, unanswered questions and a report text.
 - POST /v1/localize — Translation for agents. Price: 0.03 USDC per call (base or solana) or 1 credit. MCP tool: `localize_for_agents`. Up to 20 texts into en, es, pt or zh, with numbers, prices, links and glossary terms checked.
 - POST /v1/agent-ready — Agent-ready website check. Price: 0.10 USDC per call (base or solana) or 2 credits. MCP tool: `check_agent_ready_site`. Scores how ready a store, travel or docs site is for AI agents (0-100) with a fix for each gap.
 - POST /v1/latam/counterparty — Counterparty check for LatAm, China and India. Price: 0.08 USDC per call (base or solana) or 2 credits. MCP tool: `check_latam_counterparty`. Tax id, business day and dollar rates (ECB reference rate for CN and IN) in one call, with a SHA-256 checksum.
@@ -293,6 +294,16 @@ Errors: 401, 402 and 429 as above; 409 store_slug_taken; 422 invalid input or no
 Query: "store" (slug), optional "q" and "max_results" (1-50, default 10). Free. Returns `store`, `store_name`, `currency`, `contact`, `query`, `results` (products), `total_products`, `feed_url`. Errors: 404 unknown store; 422 invalid input; 429 rate limit.
 
 Published stores also serve GET /stores/{slug}/llms.txt, /stores/{slug}/products.json and /stores/{slug}/catalog.jsonld.
+
+### POST /v1/quality/report
+
+Input (JSON, no extra fields): "knowledge_base" (what the business says is true, up to 30000 characters), exactly one of "conversations" (up to 500: "id", "status" resolved|handed_off|open, "outcome" none|sale|booking, "messages" with "role" customer|agent|human and "text") or "chatwoot" (up to 500 conversation objects from the Chatwoot API, each with "id", "status", "labels" and "messages" or "payload"; private notes and activity messages are ignored, outgoing messages from a "user" sender count as a person), optional "agent_name", "language" (en, es or pt; default es), "period_label", "sale_labels" and "booking_labels" (Chatwoot labels that mark a sale or a booking), "audit" (default true), "audit_sample" (1-40, default 20) and "previous" ("quality_score", "invented_rate", "self_resolved_rate" from last week's report).
+
+How it works: each agent answer is paired with the customer's last message. Answers that say the agent does not know or will pass the case to a person, and the last question before a person takes over, go to `unanswered`. A sample spread across conversations is audited against the knowledge base with Gemini; an answer scoring below 0.80 counts as invented. Score: 60% faithful answers, 25% resolved without a person, 15% questions answered. Alerts: score down 10 points or more, invented rate up 5 points, self-resolved rate down 10 points, or invented rate at 10% or more. Emails and long numbers are masked in excerpts. Nothing is stored.
+
+200 output: `agent_name`, `period_label`, `quality_score`, `metrics` (conversations, resolved, handed_off, open, sales, bookings, self_resolved_rate, handoff_rate, agent_answers, audited_answers, invented_answers, invented_rate, unanswered_questions), `flagged_answers`, `unanswered`, `alerts`, `audit_incomplete`, `report_text`, `skipped_conversations`, `billing`, `request_id`, `generated_at`.
+
+Errors: 401, 402 and 429 as above; 422 invalid input or no_conversations; 503 when Gemini answers no audit batch (not charged).
 
 ### POST /v1/localize
 
