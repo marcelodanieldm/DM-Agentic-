@@ -497,6 +497,20 @@ async def liveness(request: Request) -> LivenessResponse:
     return LivenessResponse(version=SERVICE_VERSION)
 
 
+@system_router.get("/es", include_in_schema=False)
+async def landing_es(request: Request) -> HTMLResponse:
+    from src.landing import render_landing
+
+    return HTMLResponse(render_landing(request.app.state.settings, SERVICE_VERSION, "es"))
+
+
+@system_router.get("/pt", include_in_schema=False)
+async def landing_pt(request: Request) -> HTMLResponse:
+    from src.landing import render_landing
+
+    return HTMLResponse(render_landing(request.app.state.settings, SERVICE_VERSION, "pt"))
+
+
 @system_router.get(
     "/",
     response_model=HealthResponse,
