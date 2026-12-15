@@ -202,6 +202,36 @@ export async function fulfil(gatewayUrl, internalToken, offering, requirement, f
   }
 }
 
+/**
+ * Avisa al gateway que un trabajo pagado se completó (spec 25): el gateway manda el aviso de cobro por email.
+ * Nunca lanza: un aviso que falla no puede afectar al trabajo.
+ * @returns {Promise<boolean>} true si el gateway lo aceptó
+ */
+export async function notifyPayment(gatewayUrl, internalToken, notice, fetchImpl = fetch) {
+  if (!(Number(notice.amountUsdc) > 0)) return false;
+  try {
+    const response = await fetchImpl(`${gatewayUrl}/internal/payment-notice`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Internal-Token": internalToken },
+      body: JSON.stringify({
+        reference: notice.reference,
+        amount_usdc: Number(notice.amountUsdc).toFixed(6),
+        concept: notice.concept,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return response.status === 200;
+  } catch {
+    return false;
+  }
+}
+
+/** Monto en USDC al principio de la descripción que devuelve applyBudget («0.1 USDC (…)»). */
+export function budgetAmount(description) {
+  const amount = Number.parseFloat(String(description));
+  return Number.isFinite(amount) && amount > 0 ? amount : 0;
+}
+
 /** Configuración desde el entorno; devuelve {config} o {missing}. */
 export function readConfig(env) {
   const config = {
