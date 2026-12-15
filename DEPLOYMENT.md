@@ -21,6 +21,7 @@ Public domain: `agentic.dmglobal.tech`.
 - `CROSSMINT_WEBHOOK_SECRET`
 - `RESEND_API_KEY`
 - `EMAIL_FROM`
+- `PAYMENT_ALERT_EMAIL`, `POLAR_WEBHOOK_SECRET`, `MERCADOPAGO_WEBHOOK_SECRET`, `MERCADOPAGO_ACCESS_TOKEN` (optional, see "Payment alerts by email")
 
 Traefik on this VPS runs with host networking, so it is not attached to any Docker network: it reaches the app through the container's address on `TRAEFIK_NETWORK`. Confirm that network exists before deploying:
 
@@ -49,7 +50,7 @@ curl -s "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" -
 
 ## Health checks and agent discovery
 
-- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.18.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
+- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.19.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
 - `GET /.well-known/mcp.json` is the MCP server card. Submit this URL to MCP directories.
 - `POST /mcp` is the MCP endpoint (JSON-RPC 2.0, Streamable HTTP, protocol `2025-06-18`). It is hidden from OpenAPI and documented in `llms.txt`. Verify it after each deploy:
 
@@ -118,6 +119,19 @@ Crossmint signs its webhooks with Svix. The gateway verifies the `svix-signature
 4. Redeploy.
 
 When a Crossmint order is paid, the gateway checks the order, emails the buyer a new `sk_live_...` key with 1000 credits through Resend, and stores the key hash. Each `orderId` is processed once. If Resend fails, the webhook answers `503` and Crossmint retries. Until `RESEND_API_KEY` is set, paid orders answer `503`.
+
+## Payment alerts by email
+
+Every payment the Hub receives sends a short email to `PAYMENT_ALERT_EMAIL` through Resend and is stored in the `ingresos` table (specs/25-payment-alerts.spec.md). Without `PAYMENT_ALERT_EMAIL` or `RESEND_API_KEY` the payments are still stored, but no email is sent.
+
+| Source | How it arrives | Setup |
+|---|---|---|
+| x402 in USDC (Base, Solana) | Each settled call | Nothing beyond the two secrets above. Optional repository variable `PAYMENT_ALERT_MIN_USDC` skips emails for smaller payments (they are still stored). |
+| Virtuals ACP | `acp-seller` reports each completed paid job to `POST /internal/payment-notice` with `INTERNAL_API_TOKEN` | Nothing extra. |
+| Polar | `POST /webhooks/polar`, event `order.paid` | In Polar, Settings > Webhooks, add `https://agentic.dmglobal.tech/webhooks/polar` with the `order.paid` event, format Raw. Store its secret as `POLAR_WEBHOOK_SECRET`. |
+| Mercado Pago | `POST /webhooks/mercadopago`, topic `payment` | In Mercado Pago Developers, Your integrations > Webhooks, add `https://agentic.dmglobal.tech/webhooks/mercadopago` with the Payments event. Store the signature secret as `MERCADOPAGO_WEBHOOK_SECRET` and the production access token as `MERCADOPAGO_ACCESS_TOKEN` (the gateway reads the payment to confirm it is approved). |
+
+Store `PAYMENT_ALERT_EMAIL` as a secret, not a variable: the repository is public. Redeploy after adding them.
 
 The SQLite database is kept in the named volume `agentic-data`, mounted at `/data`; `docker-compose.yml` sets `DATABASE_PATH=/data/agentic_gateway.db`. The prepaid API keys and the record of already-used payment proofs survive a redeploy as long as the volume is not removed (`docker compose down -v` or deleting the project's volumes erases them). Back it up with:
 

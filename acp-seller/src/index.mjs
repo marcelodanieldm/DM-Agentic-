@@ -3,7 +3,7 @@ import { AcpAgent, AssetToken, PrivyAlchemyEvmProviderAdapter } from "@virtuals-
 import { base } from "@account-kit/infra";
 
 import { reviewDeliverable } from "./evaluator.mjs";
-import { fulfil, readConfig, resolveRequirement } from "./offerings.mjs";
+import { budgetAmount, fulfil, notifyPayment, readConfig, resolveRequirement } from "./offerings.mjs";
 import { applyBudget, budgetPlan } from "./subscriptions.mjs";
 
 const { config, missing } = readConfig(process.env);
@@ -14,6 +14,7 @@ if (missing) {
 
 const log = (msg) => console.log(`[acp-seller] ${new Date().toISOString()} ${msg}`);
 const accepted = new Map(); // jobId -> {offering, requirement}
+const budgets = new Map(); // jobId -> {name, amount}: para el aviso de cobro al completarse (spec 25)
 
 const seller = await AcpAgent.create({
   evmProvider: await PrivyAlchemyEvmProviderAdapter.create({
@@ -43,6 +44,7 @@ seller.on("entry", async (session, entry) => {
           seller.isSubscriptionActive(session.chainId, job.clientAddress, config.walletAddress, packageId),
       });
       const budget = await applyBudget(session, plan, resolved.offering, AssetToken);
+      budgets.set(key, { name: resolved.name, amount: budgetAmount(budget) });
       log(`job ${key} ${resolved.name}: presupuesto ${budget}`);
       return;
     }
@@ -72,6 +74,16 @@ seller.on("entry", async (session, entry) => {
     }
     if (entry.kind === "system" && ["job.completed", "job.rejected", "job.expired"].includes(entry.event.type)) {
       accepted.delete(key);
+      const paid = budgets.get(key);
+      budgets.delete(key);
+      if (entry.event.type === "job.completed" && paid?.amount > 0) {
+        const ok = await notifyPayment(config.gatewayUrl, config.internalToken, {
+          reference: key,
+          amountUsdc: paid.amount,
+          concept: `Virtuals ACP ${paid.name}`,
+        });
+        log(`job ${key}: aviso de cobro ${ok ? "enviado" : "no enviado"}`);
+      }
       log(`job ${key}: ${entry.event.type}`);
     }
   } catch (err) {

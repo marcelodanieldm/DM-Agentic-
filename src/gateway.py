@@ -42,6 +42,7 @@ from src.schemas.gateway import (
     PaymentOption,
     PaymentRequiredResponse,
 )
+from src.services.payment_alerts import PaymentNotice, notify_in_background
 from src.services.polar_service import looks_like_license_key, validate_license_key
 from src.services.x402_service import (
     PaymentVerificationUnavailableError,
@@ -50,7 +51,7 @@ from src.services.x402_service import (
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.18.0"
+SERVICE_VERSION = "1.19.0"
 USDC_UNITS = 10**6
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
@@ -446,6 +447,23 @@ def _settle(ledger: Ledger, authorization: Authorization) -> str | None:
     return None if settled else "payment_already_used"
 
 
+def _notify_x402(request: Request, authorization: Authorization) -> None:
+    """Spec 25: cada pago x402 liquidado genera un aviso de cobro, en segundo plano."""
+    context = authorization.context
+    if context.method != "x402_usdc" or context.tx_ref is None:
+        return
+    notify_in_background(
+        request.app.state,
+        PaymentNotice(
+            source="x402_usdc",
+            reference=f"{context.network}:{context.tx_ref}",
+            amount=context.price_usdc,
+            currency="USDC",
+            concept=f"DM Agentic Hub {context.route}",
+        ),
+    )
+
+
 async def _gateway_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     request_id = uuid.uuid4().hex
     request.state.request_id = request_id
@@ -463,6 +481,7 @@ async def _gateway_middleware(request: Request, call_next: Callable[[Request], A
         failure = _settle(request.app.state.ledger, authorization)
         if failure is None:
             settled = True
+            _notify_x402(request, authorization)
         elif failure == "insufficient_credits" and not request.app.state.ledger.is_api_key_active(
             authorization.key_hash or ""
         ):
@@ -555,7 +574,7 @@ def _configure_logging() -> None:
 
 
 def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClient | None = None) -> FastAPI:
-    from src import identity, mcp_server, qa_page, service_pages, watches, webhooks
+    from src import identity, mcp_server, payment_webhooks, qa_page, service_pages, watches, webhooks
     from src.modules import (
         agent_ready, agent_trust, audit_llm, booking_guard, commerce, kya, latam_verification, localize,
         oracle_latam, pre_trade, quality, spend, tourism, travel_bridge,
@@ -592,6 +611,7 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     )
     app.state.settings = settings
     app.state.ledger = ledger
+    app.state.background_tasks = set()
     app.state.http_client = http_client
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
     app.state.oracle_cache = QuoteCache()
@@ -612,6 +632,7 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     app.include_router(mcp_server.router)
     app.include_router(identity.router)
     app.include_router(webhooks.router)
+    app.include_router(payment_webhooks.router)
     app.include_router(qa_page.router)
     app.include_router(service_pages.router)
     app.include_router(watches.router)

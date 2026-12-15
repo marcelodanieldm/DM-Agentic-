@@ -102,3 +102,36 @@ test("AC-09 check_spend offering", () => {
   assert.ok(resolveRequirement("check_spend", JSON.stringify({ agent_id: "a b", amount_usd: 1, merchant: "a.com" })).error);
   assert.ok(resolveRequirement("check_spend", JSON.stringify({ agent_id: "a", amount_usd: 1, merchant: "a.com", record: true })).error);
 });
+
+test("notifyPayment avisa al gateway con el token interno y el monto en USDC", async () => {
+  const { notifyPayment } = await import("../src/offerings.mjs");
+  let seen;
+  const fake = async (url, init) => {
+    seen = { url, init };
+    return { status: 200 };
+  };
+  const ok = await notifyPayment("http://app:8000", "tok", { reference: "8453:7", amountUsdc: 0.1, concept: "Virtuals ACP pre_trade_scan" }, fake);
+  assert.equal(ok, true);
+  assert.equal(seen.url, "http://app:8000/internal/payment-notice");
+  assert.equal(seen.init.headers["X-Internal-Token"], "tok");
+  assert.deepEqual(JSON.parse(seen.init.body), { reference: "8453:7", amount_usdc: "0.100000", concept: "Virtuals ACP pre_trade_scan" });
+});
+
+test("notifyPayment no avisa trabajos sin cobro y nunca lanza", async () => {
+  const { notifyPayment } = await import("../src/offerings.mjs");
+  let called = false;
+  const fake = async () => {
+    called = true;
+    throw new Error("red caída");
+  };
+  assert.equal(await notifyPayment("http://app:8000", "tok", { reference: "1:1", amountUsdc: 0, concept: "x" }, fake), false);
+  assert.equal(called, false);
+  assert.equal(await notifyPayment("http://app:8000", "tok", { reference: "1:2", amountUsdc: 0.05, concept: "x" }, fake), false);
+});
+
+test("budgetAmount lee el monto de la descripción del presupuesto", async () => {
+  const { budgetAmount } = await import("../src/offerings.mjs");
+  assert.equal(budgetAmount("0.1 USDC"), 0.1);
+  assert.equal(budgetAmount("5 USDC (alta de suscripción 3, 2592000 s)"), 5);
+  assert.equal(budgetAmount("0 USDC (suscripción 3 activa)"), 0);
+});

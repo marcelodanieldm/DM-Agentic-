@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     crossmint_webhook_secret: SecretStr = SecretStr("")
     resend_api_key: SecretStr = SecretStr("")
     email_from: str = "DM Agentic <no-reply@dmglobal.tech>"
+    # Avisos de cobro (spec 25). Sin email de destino no se manda ningún aviso.
+    payment_alert_email: str = ""
+    payment_alert_min_usdc: Decimal = Field(default=Decimal("0"), ge=0)
+    polar_webhook_secret: SecretStr = SecretStr("")
+    mercadopago_webhook_secret: SecretStr = SecretStr("")
+    mercadopago_access_token: SecretStr = SecretStr("")
+    mercadopago_api_base_url: str = "https://api.mercadopago.com"
     credits_checkout_url: str = ""
     # Formularios de pedido de QA por idioma (spec 14). Vacío: la página no muestra botón.
     watch_scheduler_enabled: bool = True
@@ -77,7 +84,7 @@ class Settings(BaseSettings):
     def _empty_chain_id_is_base(cls, value: object) -> object:
         return 8453 if isinstance(value, str) and not value.strip() else value
 
-    @field_validator("credits_pack_price_usd", mode="before")
+    @field_validator("credits_pack_price_usd", "payment_alert_min_usdc", mode="before")
     @classmethod
     def _empty_price_is_zero(cls, value: object) -> object:
         # deploy.yml pasa la variable vacía si no está definida en GitHub.

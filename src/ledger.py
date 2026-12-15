@@ -40,6 +40,18 @@ _SCHEMA = (
     WHERE tx_ref IS NOT NULL AND tx_ref != ''
     """,
     """
+    CREATE TABLE IF NOT EXISTS ingresos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        timestamp_utc TEXT NOT NULL,
+        fuente TEXT NOT NULL,
+        referencia TEXT NOT NULL,
+        monto TEXT NOT NULL,
+        moneda TEXT NOT NULL,
+        concepto TEXT NOT NULL,
+        UNIQUE (fuente, referencia)
+    )
+    """,
+    """
     CREATE TABLE IF NOT EXISTS fiat_orders (
         order_id TEXT PRIMARY KEY,
         key_hash TEXT NOT NULL,
@@ -156,6 +168,28 @@ class Ledger:
                 (hash_api_key(api_key), api_key[:_KEY_PREFIX_LENGTH], client, credits, provider, now, now),
             )
             return cursor.rowcount == 1
+
+    def income_exists(self, source: str, reference: str) -> bool:
+        with self._connection() as db:
+            row = db.execute(
+                "SELECT 1 FROM ingresos WHERE fuente = ? AND referencia = ?", (source, reference)
+            ).fetchone()
+        return row is not None
+
+    def record_income(
+        self, *, source: str, reference: str, amount: Decimal, currency: str, concept: str
+    ) -> bool:
+        """Registra un cobro recibido (spec 25). False si esa referencia ya estaba registrada."""
+        try:
+            with self._connection() as db:
+                db.execute(
+                    "INSERT INTO ingresos (timestamp_utc, fuente, referencia, monto, moneda, concepto) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (_now(), source, reference, str(amount), currency, concept),
+                )
+        except sqlite3.IntegrityError:
+            return False
+        return True
 
     def fiat_order_exists(self, order_id: str) -> bool:
         with self._connection() as db:
