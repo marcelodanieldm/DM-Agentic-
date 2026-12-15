@@ -446,6 +446,28 @@ def _settle(ledger: Ledger, authorization: Authorization) -> str | None:
     return None if settled else "payment_already_used"
 
 
+def _record_activity(request: Request, status_code: int, settled: bool) -> None:
+    """Contador diario por servicio (spec 25). Una falla acá nunca afecta la respuesta ni el cobro."""
+    route = getattr(request.scope.get("route"), "path", request.url.path)
+    price = PRICING.get(route)
+    if price is None:
+        return
+    if status_code >= 500:
+        outcome = "error"
+    elif status_code == 402:
+        outcome = "sin_pago"
+    elif status_code >= 400:
+        outcome = "rechazado"
+    elif settled:
+        outcome = "cobrado"
+    else:
+        outcome = "gratis" if price.is_free else "acp"
+    try:
+        request.app.state.ledger.record_activity(route=route, outcome=outcome)
+    except sqlite3.Error:
+        logger.warning("No se pudo registrar la actividad de %s", route)
+
+
 async def _gateway_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     request_id = uuid.uuid4().hex
     request.state.request_id = request_id
@@ -481,6 +503,7 @@ async def _gateway_middleware(request: Request, call_next: Callable[[Request], A
         authorization.context.method if authorization else "none",
         settled,
     )
+    _record_activity(request, response.status_code, settled)
     return response
 
 
