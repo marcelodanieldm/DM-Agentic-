@@ -34,6 +34,28 @@ services:
     networks:
       - edge
 
+  notifier:
+    # Avisos de ingresos por Telegram (specs/25-income-notifier.spec.md). Solo lectura, sin claves privadas:
+    # recibe únicamente las variables listadas, no el .env completo.
+    build:
+      context: ./notifier
+    restart: unless-stopped
+    mem_limit: 128m
+    environment:
+      - INCOME_TELEGRAM_BOT_TOKEN=${INCOME_TELEGRAM_BOT_TOKEN:-}
+      - INCOME_EXTRA_WALLETS=${INCOME_EXTRA_WALLETS:-}
+      - POLAR_ACCESS_TOKEN=${POLAR_ACCESS_TOKEN:-}
+      - WALLET_USDC_BASE=${WALLET_USDC_BASE:-}
+      - WALLET_USDC_SOLANA=${WALLET_USDC_SOLANA:-}
+      - ACP_WALLET_ADDRESS=${ACP_WALLET_ADDRESS:-}
+      - BASE_RPC_URL=${BASE_RPC_URL:-}
+      - SOLANA_RPC_URL=${SOLANA_RPC_URL:-}
+    volumes:
+      - agentic-data:/data:ro
+      - notifier-data:/state
+    depends_on:
+      - app
+
 networks:
   edge:
     external: true
@@ -41,3 +63,4 @@ networks:
 
 volumes:
   agentic-data:
+  notifier-data:

@@ -46,6 +46,15 @@ _SCHEMA = (
         created_at TEXT NOT NULL
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS actividad (
+        dia TEXT NOT NULL,
+        ruta TEXT NOT NULL,
+        resultado TEXT NOT NULL,
+        cantidad INTEGER NOT NULL,
+        PRIMARY KEY (dia, ruta, resultado)
+    )
+    """,
 )
 
 _KEY_PREFIX_LENGTH = 8
@@ -90,6 +99,15 @@ class Ledger:
             columns = {row[1] for row in db.execute("PRAGMA table_info(api_keys)")}
             if "is_active" not in columns:
                 db.execute("ALTER TABLE api_keys ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+
+    def record_activity(self, *, route: str, outcome: str) -> None:
+        """Suma un pedido al contador diario de la ruta (spec 25). No guarda nada del cliente."""
+        with self._connection() as db:
+            db.execute(
+                "INSERT INTO actividad (dia, ruta, resultado, cantidad) VALUES (?, ?, ?, 1) "
+                "ON CONFLICT (dia, ruta, resultado) DO UPDATE SET cantidad = cantidad + 1",
+                (_now()[:10], route, outcome),
+            )
 
     def ping(self) -> None:
         with self._connection() as db:
