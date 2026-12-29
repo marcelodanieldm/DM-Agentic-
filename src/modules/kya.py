@@ -53,7 +53,7 @@ def decide(evaluation: TrustEvaluation, onchain: OnChainAgent, amount_usd: float
         "Before an AI agent pays or checks out, answers ALLOW, REVIEW or BLOCK from its ERC-8004 identity, trust "
         "score and on-chain reputation, the amount and your own policy, with the reasons. An agent that is not "
         "registered is a normal 200 answer with BLOCK. "
-        "Costs 0.08 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the "
+        "Costs 0.08 USDC via x402 (`PAYMENT-SIGNATURE`) or 2 credits (`X-API-Key`). You are charged only when the "
         "response is 200."
     ),
     responses={

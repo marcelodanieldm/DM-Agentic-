@@ -5,7 +5,7 @@
 | Campo | Valor |
 |---|---|
 | Módulo | `core_gateway` |
-| Versión | 1.18.0 |
+| Versión | 1.19.0 |
 | Estado | Redactada por el agente a pedido del usuario; pendiente de revisión manual |
 | Archivos | `src/config.py`, `src/errors.py`, `src/ledger.py`, `src/gateway.py`, `src/mcp_server.py`, `src/schemas/gateway.py`, `src/schemas/mcp.py`, `src/services/x402_service.py` |
 | Pruebas | `tests/test_gateway.py`, `tests/test_mcp_server.py` |
@@ -53,6 +53,8 @@
 **Cambios en 1.17.0.** Ruta paga `POST /v1/commerce/catalog` (0.10 USDC o 2 créditos, spec 23), ruta gratuita `GET /v1/commerce/search` y páginas públicas `/stores/{slug}/llms.txt`, `/products.json` y `/catalog.jsonld`. Tabla `store_catalogs`. Errores nuevos `store_slug_taken` (409) y `no_valid_products` (422). `SERVICE_VERSION` = `1.17.0`.
 
 **Cambios en 1.18.0.** Ruta paga `POST /v1/quality/report` (0.25 USDC o 5 créditos, spec 24). Nuevo error `no_conversations` (422). `SERVICE_VERSION` = `1.18.0`.
+
+**Cambios en 1.19.0.** El pago en USDC pasa al estándar x402 v2 con facilitador y se retira `X-Payment-Tx`, según `specs/26-x402-standard.spec.md`. **Esa spec reemplaza todo lo que este documento dice sobre `X-Payment-Tx`, `invalid_payment_proof`, `payment_not_confirmed`, la verificación on-chain (4.2), la liquidación x402 (4.3), el cuerpo `402` (3.4) y x402 por MCP (7.3, 7.5).** Se elimina `SOLANA_RPC_URL` del gateway (la sigue usando `notifier`) y se agrega `X402_FACILITATOR_URL`. `SERVICE_VERSION` = `1.19.0`.
 
 ## 2. Interfaz HTTP & Monetización Dual
 
@@ -126,7 +128,7 @@ Toda respuesta incluye el header `X-Request-ID`.
 | `WALLET_USDC_BASE` | `str` | `""` | Vacío = red no ofrecida. |
 | `WALLET_USDC_SOLANA` | `str` | `""` | Vacío = red no ofrecida. |
 | `BASE_RPC_URL` | `str` | `https://mainnet.base.org` | |
-| `SOLANA_RPC_URL` | `str` | `https://api.mainnet-beta.solana.com` | |
+| `X402_FACILITATOR_URL` | `str` | `https://facilitator.payai.network` | `https` o vacío = sin x402 (spec 26). |
 | `BASE_USDC_CONTRACT` | `str` | `0x833589fCD6eDb6E08f4c7C32D4f71b54bda02913` | |
 | `SOLANA_USDC_MINT` | `str` | `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` | |
 | `GOPLUS_BASE_URL` | `str` | `https://api.gopluslabs.io` | |
@@ -224,7 +226,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 {
   "status": "online",
   "service": "DM Agentic Hub",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "timestamp": "2026-12-05T01:00:00Z",
   "endpoints": [{"path": "/v1/pre-trade", "price_usdc": "0.10", "credits": 2}],
   "mcp_manifest": "/mcp/tools",
@@ -235,7 +237,7 @@ Los importes se serializan como cadena decimal exacta. `accepts` solo lista las 
 ### 3.7 `LivenessResponse` (`GET /health`)
 
 ```json
-{"status": "ok", "version": "1.18.0"}
+{"status": "ok", "version": "1.19.0"}
 ```
 
 Ejecuta una consulta trivial contra SQLite. Si la base no responde, la respuesta es `503 database_unavailable` con `ErrorResponse`. No consulta fuentes externas.
@@ -327,8 +329,6 @@ Los módulos y servicios lanzan excepciones de `src/errors.py`; el gateway las t
 
 - El rate-limit vive en memoria: se reinicia con el proceso y no se comparte entre réplicas.
 - La IP del cliente es la que ve el servidor ASGI. Detrás de Traefik hay que arrancar uvicorn con `--proxy-headers --forwarded-allow-ips` para que no sea la IP del proxy.
-- El comprobante es un hash de transacción público, no el flujo con facilitador del estándar x402 de Coinbase. Quien presente primero una transferencia no usada hacia la billetera la consume.
-- No se exige antigüedad máxima a la transacción: cualquier transferencia USDC histórica hacia la billetera, por un importe suficiente y todavía no registrada en `cobros`, sirve como comprobante.
 
 ## 5. Matriz de Errores HTTP
 
@@ -447,7 +447,7 @@ Documento de descubrimiento. Su formato es propio del Hub: no existe un estánda
 {
   "name": "dm-agentic-hub",
   "title": "DM Agentic Hub",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "description": "…",
   "protocol_version": "2025-06-18",
   "transport": "streamable-http",

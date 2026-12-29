@@ -26,7 +26,7 @@ router = APIRouter(tags=["Services"])
     summary="Pre-trade token risk scanner (Base and Solana)",
     description=(
         "Queries GoPlus Security and returns a deterministic SAFE, CAUTION or REJECT verdict. "
-        "Costs 0.10 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). "
+        "Costs 0.10 USDC via x402 (`PAYMENT-SIGNATURE`) or 2 credits (`X-API-Key`). "
         "You are charged only when the response is 200."
     ),
     responses={

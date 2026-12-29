@@ -139,15 +139,13 @@ async def test_pt03_x402_payment_on_base_charges_ten_cents(
     client: httpx.AsyncClient, upstream: respx.MockRouter, db_path: str
 ) -> None:
     mock_goplus_base(upstream)
-    rpc = upstream.post(helpers.BASE_RPC).mock(
-        return_value=httpx.Response(200, json=helpers.base_receipt(amount=PRICE_UNITS))
-    )
+    facilitator = helpers.Facilitator(upstream)
 
-    response = await client.post(ROUTE, json=BASE_BODY, headers={"X-Payment-Tx": f"base:{helpers.BASE_TX}"})
+    response = await client.post(ROUTE, json=BASE_BODY, headers=helpers.payment_headers(PRICE_UNITS))
 
     assert response.status_code == 200
     assert response.json()["billing"] == {"method": "x402_usdc", "amount_usdc": "0.10", "credits_charged": 0}
-    assert json.loads(rpc.calls.last.request.content)["params"] == [helpers.BASE_TX]
+    assert json.loads(facilitator.settle.calls.last.request.content)["paymentRequirements"]["amount"] == str(PRICE_UNITS)
     assert helpers.charges(db_path) == [
         {"route": ROUTE, "method": "x402_usdc", "client": None, "amount_usd": 0.10, "tx_ref": helpers.BASE_TX}
     ]
@@ -157,14 +155,11 @@ async def test_pt03b_x402_payment_one_unit_short_is_rejected(
     client: httpx.AsyncClient, upstream: respx.MockRouter, db_path: str
 ) -> None:
     goplus = mock_goplus_base(upstream)
-    upstream.post(helpers.BASE_RPC).mock(
-        return_value=httpx.Response(200, json=helpers.base_receipt(amount=PRICE_UNITS - 1))
-    )
 
-    response = await client.post(ROUTE, json=BASE_BODY, headers={"X-Payment-Tx": f"base:{helpers.BASE_TX}"})
+    response = await client.post(ROUTE, json=BASE_BODY, headers=helpers.payment_headers(PRICE_UNITS - 1))
 
     assert response.status_code == 402
-    assert response.json()["error"] == "payment_not_confirmed"
+    assert response.json()["error"] == "invalid_payment_proof"
     assert not goplus.called
     assert helpers.charges(db_path) == []
 
@@ -173,11 +168,9 @@ async def test_pt03c_x402_payment_on_solana_is_accepted(
     client: httpx.AsyncClient, upstream: respx.MockRouter, db_path: str
 ) -> None:
     mock_goplus_solana(upstream)
-    upstream.post(helpers.SOLANA_RPC).mock(
-        return_value=httpx.Response(200, json=helpers.solana_transaction(pre=0, post=PRICE_UNITS))
-    )
+    helpers.Facilitator(upstream, tx=helpers.SOLANA_SIG)
 
-    response = await client.post(ROUTE, json=SOLANA_BODY, headers={"X-Payment-Tx": f"solana:{helpers.SOLANA_SIG}"})
+    response = await client.post(ROUTE, json=SOLANA_BODY, headers=helpers.payment_headers(PRICE_UNITS, "solana"))
 
     assert response.status_code == 200
     assert response.json()["billing"]["method"] == "x402_usdc"
@@ -201,15 +194,9 @@ async def test_pt04_missing_payment_returns_402_with_wallets_and_exact_amount(
     assert body["currency"] == "USDC"
     assert body["amount_usdc"] == "0.10"
     assert body["credits_required"] == 2
-    assert body["payment_header"] == "X-Payment-Tx"
+    assert body["payment_header"] == "PAYMENT-SIGNATURE"
     assert body["api_key_header"] == "X-API-Key"
-    offers = {item["network"]: item for item in body["accepts"]}
-    assert set(offers) == {"base", "solana"}
-    assert offers["base"]["pay_to"] == helpers.BASE_WALLET
-    assert offers["base"]["asset_address"] == helpers.BASE_USDC
-    assert offers["solana"]["pay_to"] == helpers.SOLANA_WALLET
-    assert offers["solana"]["asset_address"] == helpers.SOLANA_USDC
-    assert all(item["amount_usdc"] == "0.10" and item["asset"] == "USDC" for item in body["accepts"])
+    assert body["accepts"] == [helpers.payment_option(network, PRICE_UNITS) for network in ("base", "solana")]
     assert not goplus.called
 
 
@@ -399,11 +386,9 @@ async def test_pt07_goplus_failure_returns_503_without_charging(
 async def test_pt08_x402_proof_survives_goplus_outage(
     client: httpx.AsyncClient, upstream: respx.MockRouter, db_path: str
 ) -> None:
-    upstream.post(helpers.BASE_RPC).mock(
-        return_value=httpx.Response(200, json=helpers.base_receipt(amount=PRICE_UNITS))
-    )
+    helpers.Facilitator(upstream)
     goplus = upstream.get(helpers.GOPLUS + helpers.GOPLUS_BASE_PATH)
-    headers = {"X-Payment-Tx": f"base:{helpers.BASE_TX}"}
+    headers = helpers.payment_headers(PRICE_UNITS)
 
     goplus.mock(side_effect=httpx.ReadTimeout("timeout"))
     failed = await client.post(ROUTE, json=BASE_BODY, headers=headers)
@@ -833,7 +818,7 @@ async def test_pt19_llms_txt_documents_the_endpoint(client: httpx.AsyncClient) -
         "POST /v1/pre-trade",
         "0.10 USDC",
         "2 credits",
-        "X-Payment-Tx",
+        "PAYMENT-SIGNATURE",
         "X-API-Key",
         "base",
         "solana",

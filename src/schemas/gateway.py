@@ -46,22 +46,42 @@ class ErrorResponse(BaseModel):
     request_id: str
 
 
-class PaymentOption(BaseModel):
-    network: Network
-    asset: Literal["USDC"] = "USDC"
-    asset_address: str
-    pay_to: str
-    amount_usdc: Decimal
+class PaymentRequirements(BaseModel):
+    """One x402 v2 payment option (scheme `exact`)."""
+
+    model_config = ConfigDict(frozen=True, populate_by_name=True)
+
+    scheme: Literal["exact"] = "exact"
+    network: str
+    amount: str
+    asset: str
+    pay_to: str = Field(alias="payTo")
+    max_timeout_seconds: int = Field(alias="maxTimeoutSeconds")
+    extra: dict[str, Any]
+
+
+class ResourceInfo(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    url: str
+    description: str
+    mime_type: Literal["application/json"] = Field(default="application/json", alias="mimeType")
 
 
 class PaymentRequiredResponse(ErrorResponse):
+    """x402 v2 `PaymentRequired` plus the credits option. Same terms as the `PAYMENT-REQUIRED` header."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
     protocol: Literal["x402"] = "x402"
+    x402_version: Literal[2] = Field(default=2, alias="x402Version")
+    resource: ResourceInfo
     currency: Literal["USDC"] = "USDC"
     amount_usdc: Decimal
     credits_required: int
-    accepts: list[PaymentOption]
-    payment_header: Literal["X-Payment-Tx"] = "X-Payment-Tx"
-    payment_header_format: Literal["<network>:<tx_ref>"] = "<network>:<tx_ref>"
+    accepts: list[PaymentRequirements]
+    payment_header: Literal["PAYMENT-SIGNATURE"] = "PAYMENT-SIGNATURE"
+    payment_header_format: Literal["base64(PaymentPayload)"] = "base64(PaymentPayload)"
     api_key_header: Literal["X-API-Key"] = "X-API-Key"
     checkout_url: str | None = None
 

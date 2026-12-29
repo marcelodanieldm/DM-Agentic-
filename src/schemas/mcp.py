@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 from src.schemas.gateway import Network
 
@@ -73,6 +73,13 @@ class ToolCallResult(BaseModel):
 
     content: list[TextContent]
     is_error: bool = Field(alias="isError")
+    structured_content: dict[str, Any] | None = Field(default=None, alias="structuredContent")
+    meta: dict[str, Any] | None = Field(default=None, alias="_meta")
+
+    @model_serializer(mode="wrap")
+    def _omit_absent(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        return {k: v for k, v in data.items() if v is not None}
 
 
 class EmptyResult(BaseModel):
@@ -90,8 +97,9 @@ class JsonRpcResultResponse(BaseModel):
 
 class McpAuthentication(BaseModel):
     api_key_header: Literal["X-API-Key"] = "X-API-Key"
-    payment_header: Literal["X-Payment-Tx"] = "X-Payment-Tx"
-    payment_header_format: Literal["<network>:<tx_ref>"] = "<network>:<tx_ref>"
+    payment_header: Literal["PAYMENT-SIGNATURE"] = "PAYMENT-SIGNATURE"
+    payment_header_format: Literal["base64(PaymentPayload)"] = "base64(PaymentPayload)"
+    payment_meta: Literal["x402/payment"] = "x402/payment"
     networks: list[Network]
 
 

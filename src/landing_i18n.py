@@ -63,10 +63,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "pay_p": "Call any paid route without credentials and you get a <code>402 Payment Required</code> with "
                  "everything needed to pay.",
         "x402_h": "x402 in USDC", "x402_badge": "For agents",
-        "x402_1": "Call the route. The <code>402</code> lists the price and a USDC wallet for each network.",
-        "x402_2": "Send the exact amount in USDC on Base or Solana.",
-        "x402_3": "Repeat the call with <code>X-Payment-Tx: &lt;network&gt;:&lt;tx&gt;</code>. Each proof pays "
-                  "for one 200.",
+        "x402_1": "Call the route. The <code>402</code> lists the price and the payment options in x402 v2 format.",
+        "x402_2": "Sign the payment in USDC on Base or Solana. Any x402 client does it, with no network fee for you.",
+        "x402_3": "Repeat the call with <code>PAYMENT-SIGNATURE</code>. The payment settles only if the answer "
+                  "is a 200.",
         "cred_h": "Prepaid credits", "cred_badge": "For teams",
         "cred_1": "Buy a pack of [PACK] credits with a card. Polar handles checkout and sales tax.",
         "cred_2": "Polar gives you a license key with your purchase. You can find it in your receipt and in your "
@@ -140,10 +140,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "pay_p": "Si llamas a una ruta paga sin credenciales recibes un <code>402 Payment Required</code> con todo "
                  "lo necesario para pagar.",
         "x402_h": "x402 en USDC", "x402_badge": "Para agentes",
-        "x402_1": "Llama a la ruta. El <code>402</code> trae el precio y una billetera USDC por red.",
-        "x402_2": "Envía el monto exacto en USDC por Base o Solana.",
-        "x402_3": "Repite la llamada con <code>X-Payment-Tx: &lt;red&gt;:&lt;tx&gt;</code>. Cada comprobante paga "
-                  "un 200.",
+        "x402_1": "Llama a la ruta. El <code>402</code> trae el precio y las opciones de pago en formato x402 v2.",
+        "x402_2": "Firma el pago en USDC por Base o Solana. Lo hace cualquier cliente x402, sin comisión de red para ti.",
+        "x402_3": "Repite la llamada con <code>PAYMENT-SIGNATURE</code>. El pago se liquida solo si la respuesta "
+                  "es un 200.",
         "cred_h": "Créditos prepagos", "cred_badge": "Para equipos",
         "cred_1": "Compra un paquete de [PACK] créditos con tarjeta. Polar se encarga del cobro y los impuestos.",
         "cred_2": "Polar te da una clave de licencia con la compra. Está en tu recibo y en tu portal de cliente de "
@@ -218,10 +218,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "pay_p": "Se você chamar uma rota paga sem credenciais, recebe um <code>402 Payment Required</code> com "
                  "tudo o que precisa para pagar.",
         "x402_h": "x402 em USDC", "x402_badge": "Para agentes",
-        "x402_1": "Chame a rota. O <code>402</code> traz o preço e uma carteira USDC por rede.",
-        "x402_2": "Envie o valor exato em USDC pela Base ou Solana.",
-        "x402_3": "Repita a chamada com <code>X-Payment-Tx: &lt;rede&gt;:&lt;tx&gt;</code>. Cada comprovante paga "
-                  "um 200.",
+        "x402_1": "Chame a rota. O <code>402</code> traz o preço e as opções de pagamento no formato x402 v2.",
+        "x402_2": "Assine o pagamento em USDC pela Base ou Solana. Qualquer cliente x402 faz isso, sem taxa de rede para você.",
+        "x402_3": "Repita a chamada com <code>PAYMENT-SIGNATURE</code>. O pagamento só é liquidado se a resposta "
+                  "for um 200.",
         "cred_h": "Créditos pré-pagos", "cred_badge": "Para equipes",
         "cred_1": "Compre um pacote de [PACK] créditos com cartão. A Polar cuida da cobrança e dos impostos.",
         "cred_2": "A Polar envia uma chave de licença com a compra. Ela está no seu recibo e no seu portal de "

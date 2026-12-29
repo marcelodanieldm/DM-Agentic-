@@ -87,7 +87,7 @@ def paid(app_factory: Callable[..., FastAPI], db_path: str, monkeypatch: pytest.
         if env.mode == "deactivate":
             helpers.deactivate_api_key(db_path)
         if env.mode == "steal_proof" and payment.tx_ref is not None:
-            helpers.insert_charge(db_path, PAID_ROUTE, payment.tx_ref)
+            helpers.insert_payment(db_path, payment.tx_ref)
         return EchoResponse(value=payload.value, method=payment.method, credits=payment.credits)
 
     @router.post(UNPRICED_ROUTE, response_model=EchoResponse)
@@ -113,22 +113,6 @@ def paid(app_factory: Callable[..., FastAPI], db_path: str, monkeypatch: pytest.
 async def post_paid(application: FastAPI, headers: dict[str, str] | None = None, body: Any = None) -> httpx.Response:
     async with make_client(application) as http:
         return await http.post(PAID_ROUTE, json={"value": 7} if body is None else body, headers=headers or {})
-
-
-def mock_base_rpc(upstream: respx.MockRouter, **kwargs: Any) -> respx.Route:
-    return upstream.post(helpers.BASE_RPC).mock(return_value=httpx.Response(200, json=helpers.base_receipt(**kwargs)))
-
-
-def mock_solana_rpc(upstream: respx.MockRouter, **kwargs: Any) -> respx.Route:
-    return upstream.post(helpers.SOLANA_RPC).mock(
-        return_value=httpx.Response(200, json=helpers.solana_transaction(**kwargs))
-    )
-
-
-def _base_receipt_with_data(data: Any) -> dict[str, Any]:
-    receipt = helpers.base_receipt(amount=PAID_UNITS)
-    receipt["result"]["logs"][0]["data"] = data
-    return receipt
 
 
 # --------------------------------------------------------------------------- rutas propias
@@ -178,38 +162,34 @@ async def test_g04_missing_payment_returns_402_with_wallets_and_price(paid: Paid
     assert body["currency"] == "USDC"
     assert body["amount_usdc"] == "0.25"
     assert body["credits_required"] == PAID_CREDITS
-    assert body["payment_header"] == "X-Payment-Tx"
+    assert body["payment_header"] == "PAYMENT-SIGNATURE"
     assert body["api_key_header"] == "X-API-Key"
-    assert body["accepts"] == [
-        {
-            "network": "base",
-            "asset": "USDC",
-            "asset_address": helpers.BASE_USDC,
-            "pay_to": helpers.BASE_WALLET,
-            "amount_usdc": "0.25",
+    accepts = [helpers.payment_option(network, PAID_UNITS) for network in ("base", "solana")]
+    assert body["x402Version"] == 2 and body["accepts"] == accepts
+    assert helpers.decode(response.headers["PAYMENT-REQUIRED"]) == {
+        "x402Version": 2,
+        "error": "payment_required",
+        "resource": {
+            "url": f"https://agentic.dmglobal.tech{PAID_ROUTE}",
+            "description": f"DM Agentic Hub: {PAID_ROUTE}",
+            "mimeType": "application/json",
         },
-        {
-            "network": "solana",
-            "asset": "USDC",
-            "asset_address": helpers.SOLANA_USDC,
-            "pay_to": helpers.SOLANA_WALLET,
-            "amount_usdc": "0.25",
-        },
-    ]
+        "accepts": accepts,
+    }
     assert paid.calls == 0
 
 
 async def test_g05_only_configured_wallets_are_offered(paid: PaidEnv, upstream: respx.MockRouter) -> None:
     application = paid.build(wallet_usdc_solana="")
-    solana_rpc = mock_solana_rpc(upstream, post=500_000 + PAID_UNITS)
+    facilitator = helpers.Facilitator(upstream)
 
     without_payment = await post_paid(application)
-    unsupported = await post_paid(application, {"X-Payment-Tx": f"solana:{helpers.SOLANA_SIG}"})
+    unsupported = await post_paid(application, helpers.payment_headers(PAID_UNITS, "solana"))
 
-    assert [item["network"] for item in without_payment.json()["accepts"]] == ["base"]
+    assert [item["network"] for item in without_payment.json()["accepts"]] == [helpers.CAIP2["base"]]
     assert unsupported.status_code == 402
     assert unsupported.json()["error"] == "invalid_payment_proof"
-    assert not solana_rpc.called
+    assert not facilitator.verify.called
 
 
 # --------------------------------------------------------------------------- X-API-Key
@@ -315,250 +295,19 @@ async def test_g10b_invalid_body_without_payment_returns_402(paid: PaidEnv) -> N
     assert response.status_code == 402
 
 
-# --------------------------------------------------------------------------- X-Payment-Tx
+# --------------------------------------------------------------------------- créditos y x402 juntos
 
 
-async def test_g11_valid_base_proof_is_accepted_and_recorded_lowercase(
-    paid: PaidEnv, upstream: respx.MockRouter
-) -> None:
-    application = paid.build()
-    rpc = mock_base_rpc(upstream, amount=PAID_UNITS)
-    mixed_case = "0x" + "A1" * 32
-
-    response = await post_paid(application, {"X-Payment-Tx": f"base:{mixed_case}"})
-
-    assert response.status_code == 200
-    assert response.json()["method"] == "x402_usdc"
-    sent = json.loads(rpc.calls.last.request.content)
-    assert sent["method"] == "eth_getTransactionReceipt"
-    assert sent["params"] == [helpers.BASE_TX]
-    assert helpers.charges(paid.db_path) == [
-        {"route": PAID_ROUTE, "method": "x402_usdc", "client": None, "amount_usd": 0.25, "tx_ref": helpers.BASE_TX}
-    ]
-    context = paid.contexts[0]
-    assert context.network == "base" and context.tx_ref == helpers.BASE_TX and context.client is None
-
-
-async def test_g12_valid_solana_proof_is_accepted_and_recorded(paid: PaidEnv, upstream: respx.MockRouter) -> None:
-    application = paid.build()
-    rpc = mock_solana_rpc(upstream, pre=500_000, post=500_000 + PAID_UNITS)
-
-    response = await post_paid(application, {"X-Payment-Tx": f"solana:{helpers.SOLANA_SIG}"})
-
-    assert response.status_code == 200
-    sent = json.loads(rpc.calls.last.request.content)
-    assert sent["method"] == "getTransaction"
-    assert sent["params"][0] == helpers.SOLANA_SIG
-    assert sent["params"][1] == {
-        "encoding": "jsonParsed",
-        "maxSupportedTransactionVersion": 0,
-        "commitment": "confirmed",
-    }
-    assert [c["tx_ref"] for c in helpers.charges(paid.db_path)] == [helpers.SOLANA_SIG]
-
-
-async def test_g13_reused_proof_is_rejected_even_with_different_case(
-    paid: PaidEnv, upstream: respx.MockRouter
-) -> None:
-    application = paid.build()
-    rpc = mock_base_rpc(upstream, amount=PAID_UNITS)
-
-    first = await post_paid(application, {"X-Payment-Tx": f"base:{helpers.BASE_TX}"})
-    second = await post_paid(application, {"X-Payment-Tx": f"base:{helpers.BASE_TX}"})
-    third = await post_paid(application, {"X-Payment-Tx": "base:0x" + "A1" * 32})
-
-    assert first.status_code == 200
-    assert second.status_code == 402 and second.json()["error"] == "payment_already_used"
-    assert third.status_code == 402 and third.json()["error"] == "payment_already_used"
-    assert rpc.call_count == 1
-    assert paid.calls == 1
-    assert len(helpers.charges(paid.db_path)) == 1
-
-
-async def test_g13b_proof_consumed_by_a_concurrent_request_is_rejected_at_settlement(
-    paid: PaidEnv, upstream: respx.MockRouter
-) -> None:
-    application = paid.build()
-    mock_base_rpc(upstream, amount=PAID_UNITS)
-    paid.mode = "steal_proof"
-
-    response = await post_paid(application, {"X-Payment-Tx": f"base:{helpers.BASE_TX}"})
-
-    assert response.status_code == 402
-    body = response.json()
-    assert body["error"] == "payment_already_used"
-    assert "value" not in body
-    assert paid.calls == 1
-    assert len(helpers.charges(paid.db_path)) == 1
-
-
-@pytest.mark.parametrize(
-    "receipt",
-    [
-        helpers.rpc_null(),
-        helpers.base_receipt(amount=PAID_UNITS, status="0x0"),
-        helpers.base_receipt(amount=PAID_UNITS, to=helpers.OTHER_WALLET),
-        helpers.base_receipt(amount=PAID_UNITS, token=helpers.OTHER_WALLET),
-        helpers.base_receipt(amount=PAID_UNITS - 1),
-        {"jsonrpc": "2.0", "id": 1, "result": {"status": "0x1", "logs": []}},
-        {"jsonrpc": "2.0", "id": 1, "result": {"status": "0x1", "logs": [{"address": helpers.BASE_USDC, "topics": []}]}},
-        {"jsonrpc": "2.0", "id": 1, "result": {"status": "0x1", "logs": ["texto", None]}},
-        _base_receipt_with_data("0x"),
-        _base_receipt_with_data(None),
-        _base_receipt_with_data(PAID_UNITS),
-        {"jsonrpc": "2.0", "id": 1, "result": {"logs": helpers.base_receipt(amount=PAID_UNITS)["result"]["logs"]}},
-    ],
-    ids=[
-        "inexistente",
-        "fallida",
-        "otra_billetera",
-        "otro_token",
-        "importe_menor",
-        "sin_logs",
-        "log_incompleto",
-        "logs_no_objeto",
-        "data_vacia",
-        "data_ausente",
-        "data_no_hex",
-        "sin_status",
-    ],
-)
-async def test_g14_unconfirmed_base_payment_returns_402(
-    paid: PaidEnv, upstream: respx.MockRouter, receipt: dict[str, Any]
-) -> None:
-    application = paid.build()
-    upstream.post(helpers.BASE_RPC).mock(return_value=httpx.Response(200, json=receipt))
-
-    response = await post_paid(application, {"X-Payment-Tx": f"base:{helpers.BASE_TX}"})
-
-    assert response.status_code == 402
-    body = response.json()
-    assert body["error"] == "payment_not_confirmed"
-    assert body["amount_usdc"] == "0.25"
-    assert paid.calls == 0
-    assert helpers.charges(paid.db_path) == []
-
-
-@pytest.mark.parametrize(
-    "transaction",
-    [
-        helpers.rpc_null(),
-        helpers.solana_transaction(post=500_000 + PAID_UNITS, err={"InstructionError": [0, "Custom"]}),
-        helpers.solana_transaction(post=500_000 + PAID_UNITS - 1),
-        helpers.solana_transaction(post=500_000 + PAID_UNITS, owner="9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin"),
-        helpers.solana_transaction(post=500_000 + PAID_UNITS, mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"),
-        {"jsonrpc": "2.0", "id": 1, "result": {"meta": {"err": None}}},
-    ],
-    ids=["inexistente", "con_error", "importe_menor", "otro_dueño", "otro_mint", "sin_balances"],
-)
-async def test_g15_unconfirmed_solana_payment_returns_402(
-    paid: PaidEnv, upstream: respx.MockRouter, transaction: dict[str, Any]
-) -> None:
-    application = paid.build()
-    upstream.post(helpers.SOLANA_RPC).mock(return_value=httpx.Response(200, json=transaction))
-
-    response = await post_paid(application, {"X-Payment-Tx": f"solana:{helpers.SOLANA_SIG}"})
-
-    assert response.status_code == 402
-    assert response.json()["error"] == "payment_not_confirmed"
-    assert paid.calls == 0
-    assert helpers.charges(paid.db_path) == []
-
-
-@pytest.mark.parametrize(
-    "proof",
-    [
-        "base",
-        "base:",
-        "base:0x123",
-        f"base:{'a1' * 32}",
-        f"base:0x{'g1' * 32}",
-        f"ethereum:{helpers.BASE_TX}",
-        f"BASE:{helpers.BASE_TX}",
-        f":{helpers.BASE_TX}",
-        "solana:abc",
-        f"solana:{'0' * 88}",
-        f"solana:{helpers.BASE_TX}",
-    ],
-)
-async def test_g16_malformed_proof_returns_402_without_rpc(paid: PaidEnv, upstream: respx.MockRouter, proof: str) -> None:
-    application = paid.build()
-    base_rpc = mock_base_rpc(upstream, amount=PAID_UNITS)
-    solana_rpc = mock_solana_rpc(upstream, post=500_000 + PAID_UNITS)
-
-    response = await post_paid(application, {"X-Payment-Tx": proof})
-
-    assert response.status_code == 402
-    assert response.json()["error"] == "invalid_payment_proof"
-    assert not base_rpc.called and not solana_rpc.called
-    assert paid.calls == 0
-
-
-@pytest.mark.parametrize(
-    "make_outcome",
-    [
-        lambda: httpx.ConnectTimeout("timeout"),
-        lambda: httpx.ReadTimeout("timeout"),
-        lambda: httpx.ConnectError("sin red"),
-        lambda: httpx.Response(500, text="error"),
-        lambda: httpx.Response(200, text="<html>no es json</html>"),
-        lambda: httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "error": {"code": -32005, "message": "limit"}}),
-        lambda: httpx.Response(200, json=["forma", "inesperada"]),
-        lambda: httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": "forma-inesperada"}),
-    ],
-    ids=["connect_timeout", "read_timeout", "sin_red", "http_500", "no_json", "error_rpc", "lista", "result_raro"],
-)
-@pytest.mark.parametrize("network", ["base", "solana"])
-async def test_g17_rpc_failure_returns_503_without_charging(
-    paid: PaidEnv, upstream: respx.MockRouter, make_outcome: Callable[[], Any], network: str
-) -> None:
-    application = paid.build()
-    url = helpers.BASE_RPC if network == "base" else helpers.SOLANA_RPC
-    proof = helpers.BASE_TX if network == "base" else helpers.SOLANA_SIG
-    outcome = make_outcome()
-    if isinstance(outcome, Exception):
-        upstream.post(url).mock(side_effect=outcome)
-    else:
-        upstream.post(url).mock(return_value=outcome)
-
-    response = await post_paid(application, {"X-Payment-Tx": f"{network}:{proof}"})
-
-    assert response.status_code == 503
-    assert response.json()["error"] == "payment_verification_unavailable"
-    assert paid.calls == 0
-    assert helpers.charges(paid.db_path) == []
-
-
-async def test_g18_proof_is_not_consumed_when_endpoint_fails(paid: PaidEnv, upstream: respx.MockRouter) -> None:
-    application = paid.build()
-    mock_base_rpc(upstream, amount=PAID_UNITS)
-    headers = {"X-Payment-Tx": f"base:{helpers.BASE_TX}"}
-
-    paid.mode = "upstream"
-    failed = await post_paid(application, headers)
-    after_failure = helpers.charges(paid.db_path)
-    paid.mode = "ok"
-    retried = await post_paid(application, headers)
-
-    assert failed.status_code == 503
-    assert after_failure == []
-    assert retried.status_code == 200
-    assert [c["tx_ref"] for c in helpers.charges(paid.db_path)] == [helpers.BASE_TX]
-
-
-async def test_g19_api_key_takes_precedence_over_payment_proof(paid: PaidEnv, upstream: respx.MockRouter) -> None:
+async def test_g19_api_key_takes_precedence_over_payment(paid: PaidEnv, upstream: respx.MockRouter) -> None:
     application = paid.build()
     helpers.seed_api_key(paid.db_path, credits=10)
-    rpc = mock_base_rpc(upstream, amount=PAID_UNITS)
+    facilitator = helpers.Facilitator(upstream)
 
-    response = await post_paid(
-        application,
-        {"X-API-Key": helpers.API_KEY, "X-Payment-Tx": f"base:{helpers.BASE_TX}"},
-    )
+    response = await post_paid(application, {"X-API-Key": helpers.API_KEY, **helpers.payment_headers(PAID_UNITS)})
 
     assert response.status_code == 200
     assert response.json()["method"] == "api_key_credits"
-    assert not rpc.called
+    assert not facilitator.verify.called and not facilitator.settle.called
     assert helpers.credits_of(paid.db_path) == 10 - PAID_CREDITS
 
 
@@ -621,7 +370,7 @@ async def test_g30_free_route_ignores_payment_headers_and_never_charges(
 ) -> None:
     application = paid.build()
     helpers.seed_api_key(paid.db_path, credits=10)
-    base_rpc = mock_base_rpc(upstream, amount=PAID_UNITS)
+    facilitator = helpers.Facilitator(upstream)
     body = {"value": 5}
 
     async with make_client(application) as http:
@@ -629,13 +378,13 @@ async def test_g30_free_route_ignores_payment_headers_and_never_charges(
             await http.post(FREE_ROUTE, json=body),
             await http.post(FREE_ROUTE, json=body, headers={"X-API-Key": helpers.API_KEY}),
             await http.post(FREE_ROUTE, json=body, headers={"X-API-Key": "sk_inventada"}),
-            await http.post(FREE_ROUTE, json=body, headers={"X-Payment-Tx": f"base:{helpers.BASE_TX}"}),
-            await http.post(FREE_ROUTE, json=body, headers={"X-Payment-Tx": "mal-formado"}),
+            await http.post(FREE_ROUTE, json=body, headers=helpers.payment_headers(PAID_UNITS)),
+            await http.post(FREE_ROUTE, json=body, headers={"PAYMENT-SIGNATURE": "mal-formado"}),
         ]
 
     assert [r.status_code for r in responses] == [200] * 5
     assert all(r.json() == {"value": 5, "method": "free", "credits": 0} for r in responses)
-    assert not base_rpc.called
+    assert not facilitator.verify.called
     assert helpers.credits_of(paid.db_path) == 10
     assert helpers.charges(paid.db_path) == []
     context = paid.contexts[0]
@@ -713,7 +462,7 @@ async def test_g34_health_answers_ok_without_headers(app: FastAPI) -> None:
         response = await http.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "1.18.0"}
+    assert response.json() == {"status": "ok", "version": "1.19.0"}
 
 
 async def test_g34b_health_returns_503_when_sqlite_does_not_answer(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -787,51 +536,6 @@ async def test_g37_legacy_api_keys_table_is_migrated_and_keys_keep_working(paid:
     assert "is_active" in columns
 
 
-@pytest.mark.parametrize(
-    ("external_timeout", "expected_timeout"),
-    [(5.0, 4.0), (2.0, 2.0)],
-)
-@pytest.mark.parametrize("network", ["base", "solana"])
-async def test_g38_onchain_rpc_timeout_is_capped_at_4_seconds(
-    paid: PaidEnv,
-    upstream: respx.MockRouter,
-    monkeypatch: pytest.MonkeyPatch,
-    network: str,
-    external_timeout: float,
-    expected_timeout: float,
-) -> None:
-    application = paid.build(external_timeout_seconds=external_timeout)
-    seen: list[float] = []
-
-    if network == "base":
-        original = gateway_module.verify_base_payment
-
-        async def spy_base(*args: Any, **kwargs: Any) -> Any:
-            seen.append(kwargs["timeout"])
-            return await original(*args, **kwargs)
-
-        monkeypatch.setattr(gateway_module, "verify_base_payment", spy_base)
-        mock_base_rpc(upstream, amount=PAID_UNITS)
-        proof = f"base:{helpers.BASE_TX}"
-    else:
-        original_sol = gateway_module.verify_solana_payment
-
-        async def spy_solana(*args: Any, **kwargs: Any) -> Any:
-            seen.append(kwargs["timeout"])
-            return await original_sol(*args, **kwargs)
-
-        monkeypatch.setattr(gateway_module, "verify_solana_payment", spy_solana)
-        mock_solana_rpc(upstream, pre=0, post=PAID_UNITS)
-        proof = f"solana:{helpers.SOLANA_SIG}"
-
-    response = await post_paid(application, {"X-Payment-Tx": proof})
-
-    assert response.status_code == 200
-    assert seen == [expected_timeout]
-
-    assert len(helpers.charges(paid.db_path)) == 1
-
-
 async def test_g22_route_without_pricing_fails_closed(paid: PaidEnv) -> None:
     application = paid.build()
     helpers.seed_api_key(paid.db_path, credits=10)
@@ -880,18 +584,18 @@ async def test_g25_payment_credentials_never_reach_the_logs(
 ) -> None:
     application = paid.build()
     helpers.seed_api_key(paid.db_path, credits=10)
-    mock_base_rpc(upstream, amount=PAID_UNITS)
+    helpers.Facilitator(upstream)
     caplog.set_level(logging.DEBUG)
 
     await post_paid(application, {"X-API-Key": helpers.API_KEY})
     await post_paid(application, {"X-API-Key": "sk_test_clave_invalida_secreta"})
-    await post_paid(application, {"X-Payment-Tx": f"base:{helpers.BASE_TX}"})
+    await post_paid(application, helpers.payment_headers(PAID_UNITS))
 
     gateway_records = [r for r in caplog.records if r.name.startswith("dm_agentic")]
     assert len(gateway_records) >= 3
     assert helpers.API_KEY not in caplog.text
     assert "sk_test_clave_invalida_secreta" not in caplog.text
-    assert helpers.BASE_TX not in caplog.text
+    assert helpers.payment_headers(PAID_UNITS)["PAYMENT-SIGNATURE"] not in caplog.text
     assert any(PAID_ROUTE in r.getMessage() for r in gateway_records)
 
 

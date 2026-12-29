@@ -54,6 +54,7 @@ from src.schemas.oracle_latam import OracleLatamQuery
 from src.schemas.pre_trade import PreTradeRequest
 from src.schemas.tourism import ChinaAdaptRequest
 from src.schemas.travel_bridge import TravelSearchRequest
+from src.services.x402_service import decode_header, encode_header
 
 SERVER_NAME = "dm-agentic-hub"
 SERVER_DESCRIPTION = (
@@ -64,11 +65,11 @@ X402_NETWORKS: tuple[Network, ...] = ("base", "solana")
 MAX_BODY_BYTES: Final = 262_144
 INTERNAL_BASE_URL: Final = "http://mcp.internal"
 INNER_REQUEST_TIMEOUT: Final = httpx.Timeout(5.0)
-FORWARDED_HEADERS: Final = ("x-api-key", "x-payment-tx")
+FORWARDED_HEADERS: Final = ("x-api-key", "payment-signature", "x-payment-tx")
 MCP_INSTRUCTIONS: Final = (
-    "Authenticate each tools/call with the HTTP header X-API-Key (prepaid credits) or with "
-    "X-Payment-Tx: <network>:<tx_ref> (x402 payment in USDC; networks base or solana). Without credentials, "
-    "the tool returns isError with http_status 402 and the payment instructions."
+    "Authenticate each tools/call with the HTTP header X-API-Key (prepaid credits) or with an x402 v2 payment in "
+    "USDC (networks base or solana), sent in _meta[\"x402/payment\"] or in the PAYMENT-SIGNATURE header. Without "
+    "credentials, the tool returns isError with the x402 PaymentRequired object in structuredContent."
 )
 
 
@@ -363,8 +364,12 @@ def _response_body(response: httpx.Response) -> Any:
         return response.text
 
 
-async def _call_tool(request: Request, definition: ToolDefinition, arguments: dict[str, Any]) -> ToolCallResult:
+async def _call_tool(
+    request: Request, definition: ToolDefinition, arguments: dict[str, Any], payment: dict[str, Any] | None = None
+) -> ToolCallResult:
     headers = {name: request.headers[name] for name in FORWARDED_HEADERS if name in request.headers}
+    if payment is not None:
+        headers["payment-signature"] = encode_header(payment)
     client_host = request.client.host if request.client else "unknown"
     transport = httpx.ASGITransport(app=request.app, client=(client_host, 0))
     async with httpx.AsyncClient(
@@ -377,12 +382,25 @@ async def _call_tool(request: Request, definition: ToolDefinition, arguments: di
             response = await client.post(definition.endpoint, json=arguments, headers=headers)
 
     if 200 <= response.status_code < 300:
-        return ToolCallResult(content=[TextContent(text=response.text)], is_error=False)
+        receipt = response.headers.get("payment-response")
+        return ToolCallResult(
+            content=[TextContent(text=response.text)],
+            is_error=False,
+            meta={"x402/payment-response": decode_header(receipt)} if receipt else None,
+        )
     text = json.dumps(
         {"http_status": response.status_code, "response": _response_body(response)},
         ensure_ascii=False,
     )
-    return ToolCallResult(content=[TextContent(text=text)], is_error=True)
+    required = response.headers.get("payment-required")
+    if required is None:
+        return ToolCallResult(content=[TextContent(text=text)], is_error=True)
+    # Transporte MCP de x402 v2: el primer bloque es el mismo objeto que structuredContent; el segundo, el detalle.
+    terms = decode_header(required)
+    terms["resource"]["url"] = f"mcp://tool/{definition.name}"
+    return ToolCallResult(
+        content=[TextContent(text=json.dumps(terms)), TextContent(text=text)], is_error=True, structured_content=terms
+    )
 
 
 async def _tools_call(request: Request, request_id: JsonRpcId, params: Any) -> Response:
@@ -397,7 +415,11 @@ async def _tools_call(request: Request, request_id: JsonRpcId, params: Any) -> R
     arguments = params.get("arguments", {})
     if not isinstance(arguments, dict):
         return _rpc_error(200, -32602, "arguments must be an object.", request_id)
-    return _rpc_result(request_id, await _call_tool(request, definition, arguments))
+    meta = params.get("_meta")
+    payment = meta.get("x402/payment") if isinstance(meta, dict) else None
+    if payment is not None and not isinstance(payment, dict):
+        return _rpc_error(200, -32602, "_meta[\"x402/payment\"] must be an object.", request_id)
+    return _rpc_result(request_id, await _call_tool(request, definition, arguments, payment))
 
 
 async def _dispatch(request: Request, method: str, request_id: JsonRpcId, params: Any) -> Response:

@@ -125,7 +125,7 @@ def _account(request: Request, api_key: str | None):
         "month, per category and per team, and your allowed or blocked sellers and categories, with the reasons and "
         "a short approval message in English, Spanish or Portuguese. With `X-API-Key` the Hub keeps each agent's "
         "totals and records approved payments; with x402 send `spent_today_usd` and `spent_month_usd`. "
-        "Costs 0.01 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the "
+        "Costs 0.01 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). You are charged only when the "
         "response is 200."
     ),
     responses={

@@ -25,7 +25,7 @@ router = APIRouter(tags=["Services"])
         "Translates up to 20 product, travel or support texts into English, Spanish, Portuguese or Chinese and "
         "checks each translation: numbers, prices, currency codes, URLs, emails and your glossary terms must stay "
         "exactly as in the original. Each item comes back with integrity_ok and the issues found. "
-        "Costs 0.03 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the "
+        "Costs 0.03 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). You are charged only when the "
         "response is 200."
     ),
     responses={

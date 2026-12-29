@@ -40,6 +40,8 @@ FORWARDED_ALLOW_IPS='*' uvicorn src.gateway:create_app --factory --host 0.0.0.0 
 
 `agentic_gateway_starter.py` is no longer deployed. Forwarded headers are trusted because the container publishes no ports and is reachable only through Traefik; the rate limiter needs them to see the real client IP.
 
+x402 payments go through the facilitator in `X402_FACILITATOR_URL` (`specs/26-x402-standard.spec.md`). The default, PayAI, needs no account for its first 1,000 free credits; check the balance of that quota before it runs out, because paid x402 calls answer `503` without it (prepaid credits keep working).
+
 Settings are read from environment variables (see `specs/00-core-gateway.spec.md`, section 3.1). If `GEMINI_API_KEY` is empty, `/v1/audit-llm` (except its local PII check) and `/v1/tourism/china-adapt` answer `503` without charging; if `LEMON_SQUEEZY_WEBHOOK_SECRET` is empty, the Lemon Squeezy webhook answers `503`; if `CROSSMINT_WEBHOOK_SECRET` is empty, the Crossmint webhook answers `503`.
 `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite` and `deploy.yml` does not override it. Google retires models by name: when that happens the two Gemini routes answer `503` until `GEMINI_MODEL` is changed. List the models your key can use with:
 
@@ -49,7 +51,7 @@ curl -s "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" -
 
 ## Health checks and agent discovery
 
-- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.18.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
+- `GET /health` is public and free. It pings SQLite and returns `{"status": "ok", "version": "1.19.0"}`, or `503` with `database_unavailable` if the database cannot be read. Use it as the container and Traefik health check.
 - `GET /.well-known/mcp.json` is the MCP server card. Submit this URL to MCP directories.
 - `POST /mcp` is the MCP endpoint (JSON-RPC 2.0, Streamable HTTP, protocol `2025-06-18`). It is hidden from OpenAPI and documented in `llms.txt`. Verify it after each deploy:
 

@@ -30,7 +30,7 @@ def _elapsed_ms(started: float) -> int:
     summary="Hallucination and guardrail auditor",
     description=(
         "Checks whether an agent's answer is supported by its source context and free of sensitive data. "
-        "Costs 0.03 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). "
+        "Costs 0.03 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). "
         "You are charged only when the response is 200."
     ),
     responses={

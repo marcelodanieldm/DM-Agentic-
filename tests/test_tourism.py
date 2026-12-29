@@ -243,10 +243,7 @@ async def test_ta05_missing_payment_returns_402_with_exact_amount(
     assert body["error"] == "payment_required"
     assert body["amount_usdc"] == "0.20"
     assert body["credits_required"] == 4
-    offers = {item["network"]: item for item in body["accepts"]}
-    assert offers["base"]["pay_to"] == helpers.BASE_WALLET
-    assert offers["solana"]["pay_to"] == helpers.SOLANA_WALLET
-    assert all(item["amount_usdc"] == "0.20" for item in body["accepts"])
+    assert body["accepts"] == [helpers.payment_option(network, PRICE_UNITS) for network in ("base", "solana")]
     assert not gemini.called
 
 
@@ -269,16 +266,15 @@ async def test_ta06_x402_payment_charges_twenty_cents(
 ) -> None:
     application = app_factory(gemini_api_key=GEMINI_KEY)
     mock_gemini(upstream)
-    rpc = upstream.post(helpers.BASE_RPC)
-    headers = {"X-Payment-Tx": f"base:{helpers.BASE_TX}"}
+    facilitator = helpers.Facilitator(upstream, tx=helpers.BASE_TX)
+    network = "base"
 
     async with make_client(application) as http:
-        rpc.mock(return_value=httpx.Response(200, json=helpers.base_receipt(amount=PRICE_UNITS - 1)))
-        short = await http.post(ROUTE, json=BODY, headers=headers)
-        rpc.mock(return_value=httpx.Response(200, json=helpers.base_receipt(amount=PRICE_UNITS)))
-        paid = await http.post(ROUTE, json=BODY, headers=headers)
+        short = await http.post(ROUTE, json=BODY, headers=helpers.payment_headers(PRICE_UNITS - 1, network))
+        paid = await http.post(ROUTE, json=BODY, headers=helpers.payment_headers(PRICE_UNITS, network))
 
-    assert short.status_code == 402 and short.json()["error"] == "payment_not_confirmed"
+    assert short.status_code == 402 and short.json()["error"] == "invalid_payment_proof"
+    assert facilitator.settle.call_count == 1
     assert paid.status_code == 200
     assert helpers.charges(db_path) == [
         {"route": ROUTE, "method": "x402_usdc", "client": None, "amount_usd": 0.20, "tx_ref": helpers.BASE_TX}
@@ -404,11 +400,9 @@ async def test_ta11_x402_proof_survives_gemini_outage(
     app_factory: Callable[..., FastAPI], upstream: respx.MockRouter, db_path: str
 ) -> None:
     application = app_factory(gemini_api_key=GEMINI_KEY)
-    upstream.post(helpers.BASE_RPC).mock(
-        return_value=httpx.Response(200, json=helpers.base_receipt(amount=PRICE_UNITS))
-    )
+    helpers.Facilitator(upstream)
     gemini = upstream.post(helpers.GEMINI_URL)
-    headers = {"X-Payment-Tx": f"base:{helpers.BASE_TX}"}
+    headers = helpers.payment_headers(PRICE_UNITS)
 
     async with make_client(application) as http:
         gemini.mock(side_effect=httpx.ReadTimeout("timeout"))

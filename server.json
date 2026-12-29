@@ -3,7 +3,7 @@
   "name": "io.github.marcelodanieldm/dm-agentic-hub",
   "title": "DM Agentic Hub",
   "description": "Pay-per-call token risk scans, LLM answer audits, LatAm FX rates and travel data for AI agents.",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "websiteUrl": "https://agentic.dmglobal.tech",
   "repository": {
     "url": "https://github.com/marcelodanieldm/DM-Agentic-",
@@ -21,8 +21,8 @@
           "isSecret": true
         },
         {
-          "name": "X-Payment-Tx",
-          "description": "x402 payment proof, <network>:<tx_ref>, after paying the USDC amount from the 402 response.",
+          "name": "PAYMENT-SIGNATURE",
+          "description": "x402 v2 payment (base64 PaymentPayload) for one of the options in the 402 response.",
           "isRequired": false,
           "isSecret": false
         }

@@ -30,7 +30,7 @@ router = APIRouter(tags=["Services"])
         "/llms.txt, schema.org JSON-LD, machine-readable prices (stores and travel) or /llms-full.txt (docs), an MCP "
         "manifest or OpenAPI description, a sitemap and the page basics. Returns a 0-100 score, a verdict and a fix "
         "for each failed check. Reads at most six public URLs on the site. "
-        "Costs 0.10 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the "
+        "Costs 0.10 USDC via x402 (`PAYMENT-SIGNATURE`) or 2 credits (`X-API-Key`). You are charged only when the "
         "response is 200; an unreachable page is 404 and is not charged."
     ),
     responses={

@@ -73,7 +73,7 @@ def _business_result(country: str, value: date | None) -> BusinessDayResult:
         "Checks the format and check digit of an Argentine CUIT/CUIL, a Brazilian CPF or CNPJ (including the "
         "alphanumeric CNPJ), a Mexican RFC, a Colombian NIT, a Chinese Unified Social Credit Code, or an Indian GSTIN "
         "(check digit) or PAN (format only). It does not query the tax authority. "
-        "Costs 0.02 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). An invalid id is a 200 answer and is "
+        "Costs 0.02 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). An invalid id is a 200 answer and is "
         "charged; a malformed request is 422 and is not."
     ),
     responses=_COMMON,
@@ -93,7 +93,7 @@ async def latam_tax_id(
     description=(
         "Says whether a date is a business day (national holidays and weekends) and returns the next business day. "
         "For China, weekend make-up working days count as business days. Regional holidays are not included. "
-        "Costs 0.01 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the "
+        "Costs 0.01 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). You are charged only when the "
         "response is 200."
     ),
     responses=_COMMON,
@@ -119,7 +119,7 @@ def data_hash(payload: dict) -> str:
         "Validates the counterparty's tax id, checks whether the operation date is a business day and adds the "
         "official and crypto dollar rates for Argentina, Brazil and Mexico (or the ECB reference rate for China and "
         "India), with a SHA-256 checksum of the result. "
-        "Costs 0.08 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the "
+        "Costs 0.08 USDC via x402 (`PAYMENT-SIGNATURE`) or 2 credits (`X-API-Key`). You are charged only when the "
         "response is 200."
     ),
     responses=_COMMON,
