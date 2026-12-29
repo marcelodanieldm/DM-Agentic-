@@ -10,9 +10,12 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from dm_paywall.core import PaymentRequired, Paywall
+from dm_paywall.core import Charge, PaymentRequired, Paywall
+from dm_paywall.x402 import encode
 
 PAYMENT_ERROR_CODE = 402
+PAYMENT_META = "x402/payment"
+RECEIPT_META = "x402/payment-response"
 MAX_BODY = 4 * 1024 * 1024
 
 
@@ -23,7 +26,7 @@ def _header(scope: dict, name: bytes) -> str | None:
     return None
 
 
-def _credentials(scope: dict) -> dict[str, str | None]:
+def _credentials(scope: dict) -> dict[str, Any]:
     api_key = _header(scope, b"x-api-key")
     if api_key is None:
         auth = _header(scope, b"authorization") or ""
@@ -31,6 +34,7 @@ def _credentials(scope: dict) -> dict[str, str | None]:
             api_key = auth[7:].strip() or None
     return {
         "api_key": api_key,
+        "payment": _header(scope, b"payment-signature"),
         "payment_tx": _header(scope, b"x-payment-tx"),
         "internal_token": _header(scope, b"x-internal-token"),
     }
@@ -105,11 +109,14 @@ class PaywallMiddleware:
             return
 
         tool = request["params"]["name"]
+        credentials = _credentials(scope)
+        meta = request["params"].get("_meta")
+        if isinstance(meta, dict) and isinstance(meta.get(PAYMENT_META), dict):
+            credentials["payment"] = meta[PAYMENT_META]
         try:
-            charge = await self.paywall.authorize(tool, **_credentials(scope))
+            charge = await self.paywall.authorize(tool, **credentials)
         except PaymentRequired as exc:
-            await _json(send, 200, _rpc_error(request.get("id"), PAYMENT_ERROR_CODE, exc.payload()["message"],
-                                               exc.payload()))
+            await _json(send, 200, _unpaid(request.get("id"), exc))
             return
 
         status, headers, response_body = await _run(self.app, scope, body)
@@ -119,11 +126,11 @@ class PaywallMiddleware:
         succeeded = (200 <= status < 300 and answer is not None and "result" in answer
                      and not (isinstance(answer["result"], dict) and answer["result"].get("isError")))
         if succeeded:
-            failure = self.paywall.settle(charge)
-            if failure:
-                payload = PaymentRequired(failure, self.paywall.terms(tool)).payload()
-                await _json(send, 200, _rpc_error(request.get("id"), PAYMENT_ERROR_CODE, payload["message"], payload))
+            error = await self.paywall.settle(charge)
+            if error:
+                await _json(send, 200, _unpaid(request.get("id"), await self.paywall.failure(error, tool)))
                 return
+            headers, response_body = _with_receipt(charge, answer, headers, response_body, content_type)
         await _send_raw(send, status, headers, response_body)
 
     def _is_paid_call(self, item: Any) -> bool:
@@ -153,6 +160,37 @@ class PaywallMiddleware:
         headers = [(k, v) for k, v in headers if k.lower() != b"content-length"]
         headers.append((b"content-length", str(len(new_body)).encode()))
         await _send_raw(send, status, headers, new_body)
+
+
+def _unpaid(request_id, exc: PaymentRequired) -> dict:
+    """x402 MCP transport: PaymentRequired in structuredContent and in the first text block, details in the second."""
+    payload = exc.payload()
+    if exc.terms is None:
+        return _rpc_error(request_id, PAYMENT_ERROR_CODE, payload["message"], payload)
+    required = {"error": exc.error, **{key: exc.terms[key] for key in ("x402Version", "resource", "accepts")}}
+    result = {"isError": True, "structuredContent": required,
+              "content": [{"type": "text", "text": json.dumps(value)} for value in (required, payload)]}
+    return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+
+def _with_receipt(charge: Charge | None, answer: dict, headers: list, body: bytes, content_type: str):
+    """Adds the x402 receipt to the response header and to the result's _meta."""
+    if charge is None or charge.receipt is None or not isinstance(answer["result"], dict):
+        return headers, body
+    meta = answer["result"].get("_meta")
+    answer["result"]["_meta"] = {**(meta if isinstance(meta, dict) else {}), RECEIPT_META: charge.receipt}
+    data = json.dumps(answer, ensure_ascii=False)
+    if "text/event-stream" in content_type:
+        events = body.decode("utf-8", "replace").replace("\r\n", "\n").split("\n\n")
+        for index, event in enumerate(events):
+            if any(message.get("id") == answer.get("id") for message in _parse_messages(event.encode(), content_type)):
+                fields = [line for line in event.split("\n") if not line.startswith("data:")]
+                events[index] = "\n".join([*fields, f"data: {data}"])
+        data = "\n\n".join(events)
+    body = data.encode()
+    headers = [(k, v) for k, v in headers if k.lower() != b"content-length"]
+    return [*headers, (b"content-length", str(len(body)).encode()),
+            (b"payment-response", encode(charge.receipt).encode())], body
 
 
 def _replay(body: bytes, done: bool = True, rest=None):

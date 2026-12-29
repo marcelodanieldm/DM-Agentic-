@@ -1,115 +1,182 @@
-"""On-chain verification of USDC payment proofs on Base and Solana."""
+"""x402 v2 payments (scheme `exact`) through a facilitator.
+
+The agent signs a payment authorization bound to your wallet and the exact price. The facilitator checks it before the
+call and settles it on-chain after it. No private keys here, and the facilitator cannot change amount or recipient.
+Same rules as the gateway of DM Agentic Hub (specs/26-x402-standard.spec.md).
+"""
 
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
+import json
+import logging
+import re
+import time
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
 
-TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+X402_VERSION = 2
+CAIP2 = {"base": "eip155:8453", "solana": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"}
+MAX_HEADER = 16_384
+CHECK_TIMEOUT = 5.0
+SETTLE_TIMEOUT = 20.0  # waiting for the confirmation avoids doubts about a charge that did happen
+FEE_PAYER_TTL = 600.0
+FEE_PAYER_RETRY = 30.0
+
+_EVM_ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}")
+_EVM_NONCE = re.compile(r"0x[0-9a-fA-F]{64}")
+_BASE58 = re.compile(r"[1-9A-HJ-NP-Za-km-z]{32,44}")
+
+logger = logging.getLogger("dm_paywall.x402")
 
 
-class PaymentVerificationUnavailableError(Exception):
-    """The RPC node failed or timed out, so the payment could not be checked."""
+class FacilitatorUnavailable(Exception):
+    """No usable answer from the facilitator. Nothing was charged."""
 
 
-async def _rpc_call(client: httpx.AsyncClient, url: str, timeout: float, method: str, params: list[Any]) -> Any:
+class InvalidPayment(Exception):
+    """Not an x402 v2 payment for one of the offered options."""
+
+
+@dataclass(frozen=True)
+class SignedPayment:
+    payload: dict[str, Any]
+    option: dict[str, Any]
+    fingerprint: str
+
+
+def encode(value: dict[str, Any]) -> str:
+    return base64.b64encode(json.dumps(value, separators=(",", ":")).encode()).decode()
+
+
+def decode(value: str) -> dict[str, Any]:
+    if len(value) > MAX_HEADER:
+        raise InvalidPayment("header too long")
     try:
-        response = await client.post(
-            url,
-            json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
-            timeout=timeout,
-        )
-    except httpx.HTTPError as exc:
-        raise PaymentVerificationUnavailableError(f"{method}: {type(exc).__name__}") from exc
-    if response.status_code != 200:
-        raise PaymentVerificationUnavailableError(f"{method}: HTTP {response.status_code}")
+        decoded = json.loads(base64.b64decode(value, validate=True))
+    except (binascii.Error, ValueError, RecursionError) as exc:
+        raise InvalidPayment("not base64 JSON") from exc
+    if not isinstance(decoded, dict):
+        raise InvalidPayment("not an object")
+    return decoded
+
+
+def _evm_fingerprint(payload: dict[str, Any], option: dict[str, Any]) -> str:
+    authorization = payload.get("authorization")
+    if not isinstance(authorization, dict) or not isinstance(payload.get("signature"), str):
+        raise InvalidPayment("missing signed authorization")
+    payer, nonce = str(authorization.get("from")), str(authorization.get("nonce"))
+    if not _EVM_ADDRESS.fullmatch(payer) or not _EVM_NONCE.fullmatch(nonce):
+        raise InvalidPayment("bad payer or nonce")
+    if str(authorization.get("to")).lower() != option["payTo"].lower():
+        raise InvalidPayment("other recipient")
+    if str(authorization.get("value")) != option["amount"]:
+        raise InvalidPayment("other amount")
+    return f"{option['network']}:{payer.lower()}:{nonce.lower()}"
+
+
+def _solana_fingerprint(payload: dict[str, Any], option: dict[str, Any]) -> str:
     try:
-        payload = response.json()
-    except ValueError as exc:
-        raise PaymentVerificationUnavailableError(f"{method}: non-JSON response") from exc
-    if not isinstance(payload, dict) or payload.get("error") is not None or "result" not in payload:
-        raise PaymentVerificationUnavailableError(f"{method}: invalid JSON-RPC response")
-    return payload["result"]
+        raw = base64.b64decode(str(payload.get("transaction")), validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise InvalidPayment("bad transaction") from exc
+    # Signatures come first and are left out: the facilitator's slot is empty and anyone could alter it.
+    message = raw[1 + 64 * raw[0] :] if raw and raw[0] < 128 else b""
+    if not message:
+        raise InvalidPayment("bad transaction")
+    return f"{option['network']}:{hashlib.sha256(message).hexdigest()}"
 
 
-def _hex_int(value: Any) -> int | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        return int(value, 16)
-    except ValueError:
-        return None
+def parse_payment(payment: str | dict[str, Any], options: list[dict[str, Any]]) -> SignedPayment:
+    data = decode(payment) if isinstance(payment, str) else payment
+    accepted, payload = data.get("accepted"), data.get("payload")
+    if data.get("x402Version") != X402_VERSION or not isinstance(accepted, dict) or not isinstance(payload, dict):
+        raise InvalidPayment("x402Version 2, accepted and payload are required")
+    for option in options:
+        evm = option["network"] == CAIP2["base"]
+        norm = str.lower if evm else str  # EVM addresses are case-insensitive, Solana ones are not
+        if all(str(accepted.get(k)) == option[k] for k in ("scheme", "network", "amount")) and all(
+            norm(str(accepted.get(k))) == norm(option[k]) for k in ("asset", "payTo")
+        ):
+            fingerprint = (_evm_fingerprint if evm else _solana_fingerprint)(payload, option)
+            return SignedPayment(payload=data, option=option, fingerprint=fingerprint)
+    raise InvalidPayment("does not match an offered option")
 
 
-async def verify_base_payment(
-    client: httpx.AsyncClient,
-    *,
-    rpc_url: str,
-    timeout: float,
-    tx_hash: str,
-    wallet: str,
-    usdc_contract: str,
-    amount_units: int,
-) -> bool:
-    receipt = await _rpc_call(client, rpc_url, timeout, "eth_getTransactionReceipt", [tx_hash])
-    if receipt is None:
-        return False
-    if not isinstance(receipt, dict):
-        raise PaymentVerificationUnavailableError("eth_getTransactionReceipt: unexpected shape")
-    if _hex_int(receipt.get("status")) != 1:
-        return False
+class Facilitator:
+    def __init__(self, url: str) -> None:
+        self.url = url.rstrip("/")
+        self._fee_payer: str | None = None
+        self._expires = 0.0
 
-    recipient_topic = "0x" + wallet.lower().removeprefix("0x").rjust(64, "0")
-    logs = receipt.get("logs")
-    for log in logs if isinstance(logs, list) else []:
-        if not isinstance(log, dict):
-            continue
-        topics = log.get("topics")
-        if not isinstance(topics, list) or len(topics) < 3:
-            continue
-        if str(log.get("address", "")).lower() != usdc_contract.lower():
-            continue
-        if str(topics[0]).lower() != TRANSFER_TOPIC or str(topics[2]).lower() != recipient_topic:
-            continue
-        amount = _hex_int(log.get("data"))
-        if amount is not None and amount >= amount_units:
-            return True
-    return False
+    async def fee_payer(self, client: httpx.AsyncClient) -> str | None:
+        """Solana account that sponsors network fees, from GET /supported. Cached; keeps the last one on failure."""
+        if time.monotonic() < self._expires:
+            return self._fee_payer
+        ttl = FEE_PAYER_TTL
+        try:
+            response = await client.get(f"{self.url}/supported", timeout=CHECK_TIMEOUT)
+            response.raise_for_status()
+            found = None
+            for kind in response.json()["kinds"]:
+                if (kind.get("x402Version"), kind.get("scheme"), kind.get("network")) == (
+                    X402_VERSION, "exact", CAIP2["solana"]
+                ):
+                    account = str((kind.get("extra") or {}).get("feePayer"))
+                    found = account if _BASE58.fullmatch(account) else None
+                    break
+            self._fee_payer = found
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            logger.warning("facilitator /supported failed: %s", type(exc).__name__)
+            ttl = FEE_PAYER_RETRY
+        self._expires = time.monotonic() + ttl
+        return self._fee_payer
 
+    async def _post(self, client: httpx.AsyncClient, path: str, payment: SignedPayment, timeout: float):
+        # Always our own requirements, never the ones the caller declares in `accepted`.
+        body = {"x402Version": X402_VERSION, "paymentPayload": payment.payload, "paymentRequirements": payment.option}
+        response = await client.post(f"{self.url}{path}", json=body, timeout=timeout)
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+        return response.status_code, data if isinstance(data, dict) else {}
 
-def _usdc_balance(balances: Any, owner: str, mint: str) -> int:
-    total = 0
-    for balance in balances if isinstance(balances, list) else []:
-        if not isinstance(balance, dict) or balance.get("owner") != owner or balance.get("mint") != mint:
-            continue
-        token_amount = balance.get("uiTokenAmount")
-        raw = token_amount.get("amount") if isinstance(token_amount, dict) else None
-        if isinstance(raw, str) and raw.isdecimal():
-            total += int(raw)
-    return total
+    async def verify(self, client: httpx.AsyncClient, payment: SignedPayment) -> bool:
+        try:
+            status, data = await self._post(client, "/verify", payment, CHECK_TIMEOUT)
+        except httpx.HTTPError as exc:
+            raise FacilitatorUnavailable(type(exc).__name__) from exc
+        valid = data.get("isValid")
+        if not isinstance(valid, bool) or (valid and status != 200):
+            raise FacilitatorUnavailable(f"HTTP {status}")
+        return valid
 
-
-async def verify_solana_payment(
-    client: httpx.AsyncClient,
-    *,
-    rpc_url: str,
-    timeout: float,
-    signature: str,
-    wallet: str,
-    usdc_mint: str,
-    amount_units: int,
-) -> bool:
-    options = {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 0, "commitment": "confirmed"}
-    transaction = await _rpc_call(client, rpc_url, timeout, "getTransaction", [signature, options])
-    if transaction is None:
-        return False
-    if not isinstance(transaction, dict):
-        raise PaymentVerificationUnavailableError("getTransaction: unexpected shape")
-    meta = transaction.get("meta")
-    if not isinstance(meta, dict) or meta.get("err") is not None:
-        return False
-    received = _usdc_balance(meta.get("postTokenBalances"), wallet, usdc_mint) - _usdc_balance(
-        meta.get("preTokenBalances"), wallet, usdc_mint
-    )
-    return received >= amount_units
+    async def settle(self, client: httpx.AsyncClient, payment: SignedPayment) -> tuple[str, dict[str, Any]]:
+        """("settled" | "rejected" | "unconfirmed", receipt). Unconfirmed: sent, but the outcome is unknown."""
+        try:
+            status, data = await self._post(client, "/settle", payment, SETTLE_TIMEOUT)
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as exc:
+            raise FacilitatorUnavailable(type(exc).__name__) from exc
+        except httpx.HTTPError as exc:
+            logger.error("settlement not confirmed: %s", type(exc).__name__)
+            return "unconfirmed", {}
+        success = data.get("success")
+        if not isinstance(success, bool):
+            if 400 <= status < 500:
+                raise FacilitatorUnavailable(f"HTTP {status}")
+            logger.error("settlement not confirmed: HTTP %d", status)
+            return "unconfirmed", {}
+        receipt = {"success": success, "transaction": str(data.get("transaction") or ""),
+                   "network": payment.option["network"], "payer": str(data.get("payer") or "")}
+        if success and receipt["transaction"]:
+            return "settled", receipt
+        reason = str(data.get("errorReason") or "settlement_failed")[:80]
+        if success or reason == "settlement_pending":
+            logger.error("settlement not confirmed: %s", reason)
+            return "unconfirmed", {}
+        return "rejected", {**receipt, "errorReason": reason}

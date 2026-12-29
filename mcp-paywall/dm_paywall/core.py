@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hmac
+import logging
 import re
+import sqlite3
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -11,25 +13,29 @@ from typing import Any
 import httpx
 
 from dm_paywall.ledger import Ledger, ToolUsage
-from dm_paywall.x402 import PaymentVerificationUnavailableError, verify_base_payment, verify_solana_payment
+from dm_paywall.x402 import CAIP2, Facilitator, FacilitatorUnavailable, InvalidPayment, SignedPayment, parse_payment
 
 USDC_UNITS = 1_000_000
 BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bda02913"
 SOLANA_USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 POLAR_VALIDATE_PATH = "/v1/customer-portal/license-keys/validate"
 
-_BASE_TX = re.compile(r"0x[0-9a-fA-F]{64}")
-_SOLANA_SIG = re.compile(r"[1-9A-HJ-NP-Za-km-z]{64,88}")
 _POLAR_KEY = re.compile(r"[A-Za-z0-9_-]{16,128}")
 
+logger = logging.getLogger("dm_paywall")
+
 MESSAGES = {
-    "payment_required": "This tool is paid. Send X-API-Key with prepaid credits or X-Payment-Tx with a USDC payment proof.",
+    "payment_required": "This is paid. Pay in USDC with x402 v2 (PAYMENT-SIGNATURE), or send X-API-Key with prepaid credits.",
     "invalid_api_key": "The API key is unknown or inactive.",
     "insufficient_credits": "The API key does not have enough credits for this tool.",
-    "invalid_payment_proof": "X-Payment-Tx must be base:<tx_hash> or solana:<signature> on an enabled network.",
-    "payment_already_used": "This payment proof was already used.",
-    "payment_not_confirmed": "The payment was not found, failed, or paid less than the price to the wrong wallet.",
-    "payment_verification_unavailable": "The payment could not be checked right now. Try again.",
+    "invalid_payment_proof": "The payment must be an x402 v2 payment for one of the offered options.",
+    "payment_already_used": "This payment authorization was already used. Sign a new one.",
+    "payment_not_valid": "The payment is not valid: check its signature, balance and expiry. Nothing was charged.",
+    "payment_settlement_failed": "The payment could not be settled on-chain. Nothing was charged; sign a new one.",
+    "payment_method_retired": (
+        "X-Payment-Tx is no longer accepted. Do not send a transfer: sign an x402 v2 payment, or use X-API-Key."
+    ),
+    "payment_verification_unavailable": "The payment could not be processed right now. Nothing was charged; try again.",
 }
 
 
@@ -41,6 +47,8 @@ class Price:
     def __post_init__(self) -> None:
         if self.usdc < 0 or self.credits < 0:
             raise ValueError("prices cannot be negative")
+        if self.usdc * USDC_UNITS % 1:
+            raise ValueError("USDC prices have at most 6 decimals")
         if (self.usdc == 0) != (self.credits == 0):
             raise ValueError("a free tool has both prices at 0; a paid one has both above 0")
 
@@ -65,11 +73,10 @@ class PaywallConfig:
     db_path: str = "paywall.db"
     base_wallet: str = ""
     solana_wallet: str = ""
-    base_rpc_url: str = "https://mainnet.base.org"
-    solana_rpc_url: str = "https://api.mainnet-beta.solana.com"
+    facilitator_url: str = "https://facilitator.payai.network"  # empty turns x402 off
     base_usdc: str = BASE_USDC
     solana_usdc: str = SOLANA_USDC
-    rpc_timeout: float = 5.0
+    polar_timeout: float = 5.0
     checkout_url: str | None = None
     polar_organization_id: str = ""
     polar_benefit_id: str = ""
@@ -92,14 +99,15 @@ class PaymentRequired(Exception):
         return body
 
 
-@dataclass(frozen=True)
+@dataclass
 class Charge:
     tool: str
     method: str  # "credits" | "x402" | "internal"
     price: Price
     client: str | None = None
     key_hash: str = ""
-    tx_ref: str | None = None
+    payment: SignedPayment | None = None
+    receipt: dict[str, Any] | None = None  # x402 settlement, filled in by settle()
 
 
 @dataclass
@@ -108,29 +116,43 @@ class Paywall:
     prices: dict[str, Any]
     http_client: httpx.AsyncClient | None = None
     ledger: Ledger = field(init=False)
+    facilitator: Facilitator = field(init=False)
 
     def __post_init__(self) -> None:
         self.prices = {name: Price.of(value) for name, value in self.prices.items()}
         self.ledger = Ledger(self.config.db_path)
+        if self.config.facilitator_url and not self.config.facilitator_url.startswith("https://"):
+            raise ValueError("facilitator_url must be https, or empty")
+        self.facilitator = Facilitator(self.config.facilitator_url)
 
     # ------------------------------------------------------------------ helpers
     def price_of(self, tool: str) -> Price | None:
         """None means the tool is not in the price table and is not charged."""
         return self.prices.get(tool)
 
-    def terms(self, tool: str) -> dict[str, Any]:
-        price = self.prices[tool]
-        accepts = []
-        if self.config.base_wallet:
-            accepts.append({"network": "base", "asset_address": self.config.base_usdc,
-                            "pay_to": self.config.base_wallet, "amount_usdc": f"{price.usdc:f}"})
-        if self.config.solana_wallet:
-            accepts.append({"network": "solana", "asset_address": self.config.solana_usdc,
-                            "pay_to": self.config.solana_wallet, "amount_usdc": f"{price.usdc:f}"})
-        terms: dict[str, Any] = {"tool": tool, "amount_usdc": f"{price.usdc:f}",
-                                 "credits_required": price.credits, "accepts": accepts}
-        if self.config.checkout_url:
-            terms["checkout_url"] = self.config.checkout_url
+    async def terms(self, tool: str, resource: str | None = None) -> dict[str, Any]:
+        """x402 v2 PaymentRequired fields plus the credits option."""
+        cfg, price = self.config, self.prices[tool]
+        amount = str(int(price.usdc * USDC_UNITS))
+        accepts: list[dict[str, Any]] = []
+
+        def offer(network: str, asset: str, wallet: str, extra: dict[str, str]) -> None:
+            accepts.append({"scheme": "exact", "network": CAIP2[network], "amount": amount, "asset": asset,
+                            "payTo": wallet, "maxTimeoutSeconds": 60, "extra": extra})
+
+        if cfg.facilitator_url and cfg.base_wallet:
+            offer("base", cfg.base_usdc, cfg.base_wallet, {"name": "USD Coin", "version": "2"})
+        if cfg.facilitator_url and cfg.solana_wallet:
+            fee_payer = await self.facilitator.fee_payer(self._client())
+            if fee_payer:
+                offer("solana", cfg.solana_usdc, cfg.solana_wallet, {"feePayer": fee_payer})
+        terms: dict[str, Any] = {
+            "x402Version": 2,
+            "resource": {"url": resource or f"mcp://tool/{tool}", "description": tool, "mimeType": "application/json"},
+            "accepts": accepts, "tool": tool, "amount_usdc": f"{price.usdc:f}", "credits_required": price.credits,
+        }
+        if cfg.checkout_url:
+            terms["checkout_url"] = cfg.checkout_url
         return terms
 
     def price_suffix(self, tool: str) -> str:
@@ -151,10 +173,16 @@ class Paywall:
         tool: str,
         *,
         api_key: str | None = None,
-        payment_tx: str | None = None,
+        payment: str | dict[str, Any] | None = None,
         internal_token: str | None = None,
+        payment_tx: str | None = None,
+        resource: str | None = None,
     ) -> Charge | None:
-        """Checks the caller can pay. Raises PaymentRequired; returns None for free or unpriced tools."""
+        """Checks the caller can pay. Raises PaymentRequired; returns None for free or unpriced tools.
+
+        `payment` is the PAYMENT-SIGNATURE header or the decoded x402 PaymentPayload. `payment_tx` is the retired
+        X-Payment-Tx header: it only produces a helpful error.
+        """
         price = self.prices.get(tool)
         if price is None or price.is_free:
             return None
@@ -165,7 +193,6 @@ class Paywall:
                 return Charge(tool=tool, method="internal", price=price, client="internal")
             raise PaymentRequired("invalid_api_key")
 
-        terms = self.terms(tool)
         if api_key:
             account = self.ledger.find_key(api_key)
             if account is None:
@@ -173,37 +200,27 @@ class Paywall:
             if account is None:
                 raise PaymentRequired("invalid_api_key")
             if account.credits < price.credits:
-                raise PaymentRequired("insufficient_credits", terms)
+                raise PaymentRequired("insufficient_credits", await self.terms(tool, resource))
             return Charge(tool=tool, method="credits", price=price, client=account.client, key_hash=account.key_hash)
 
-        if payment_tx:
-            network, _, tx_ref = payment_tx.partition(":")
-            if network == "base" and self.config.base_wallet and _BASE_TX.fullmatch(tx_ref):
-                tx_ref = tx_ref.lower()
-            elif not (network == "solana" and self.config.solana_wallet and _SOLANA_SIG.fullmatch(tx_ref)):
-                raise PaymentRequired("invalid_payment_proof", terms)
-            if self.ledger.is_tx_used(tx_ref):
-                raise PaymentRequired("payment_already_used", terms)
-            units = int(price.usdc * USDC_UNITS)
+        terms = await self.terms(tool, resource)
+        if payment:
             try:
-                if network == "base":
-                    confirmed = await verify_base_payment(
-                        self._client(), rpc_url=self.config.base_rpc_url, timeout=self.config.rpc_timeout,
-                        tx_hash=tx_ref, wallet=self.config.base_wallet, usdc_contract=self.config.base_usdc,
-                        amount_units=units,
-                    )
-                else:
-                    confirmed = await verify_solana_payment(
-                        self._client(), rpc_url=self.config.solana_rpc_url, timeout=self.config.rpc_timeout,
-                        signature=tx_ref, wallet=self.config.solana_wallet, usdc_mint=self.config.solana_usdc,
-                        amount_units=units,
-                    )
-            except PaymentVerificationUnavailableError:
+                signed = parse_payment(payment, terms["accepts"])
+            except InvalidPayment:
+                raise PaymentRequired("invalid_payment_proof", terms) from None
+            if self.ledger.is_payment_used(signed.fingerprint):
+                raise PaymentRequired("payment_already_used", terms)
+            try:
+                valid = await self.facilitator.verify(self._client(), signed)
+            except FacilitatorUnavailable:
                 raise PaymentRequired("payment_verification_unavailable", retryable=True) from None
-            if not confirmed:
-                raise PaymentRequired("payment_not_confirmed", terms)
-            return Charge(tool=tool, method="x402", price=price, tx_ref=tx_ref)
+            if not valid:
+                raise PaymentRequired("payment_not_valid", terms)
+            return Charge(tool=tool, method="x402", price=price, payment=signed)
 
+        if payment_tx:
+            raise PaymentRequired("payment_method_retired", terms)
         raise PaymentRequired("payment_required", terms)
 
     async def _activate_polar_key(self, api_key: str):
@@ -216,7 +233,7 @@ class Paywall:
             response = await self._client().post(
                 cfg.polar_api_base_url.rstrip("/") + POLAR_VALIDATE_PATH,
                 json={"key": api_key, "organization_id": cfg.polar_organization_id, "benefit_id": cfg.polar_benefit_id},
-                timeout=cfg.rpc_timeout,
+                timeout=cfg.polar_timeout,
             )
         except httpx.HTTPError:
             raise PaymentRequired("payment_verification_unavailable", retryable=True) from None
@@ -239,28 +256,49 @@ class Paywall:
         return self.ledger.find_key(api_key)
 
     # --------------------------------------------------------------- settlement
-    def settle(self, charge: Charge | None) -> str | None:
-        """Charges after a successful call. Returns an error code if the charge could not be made."""
+    async def settle(self, charge: Charge | None) -> str | None:
+        """Charges after a successful call. Returns an error code if it could not: do not deliver the result then."""
         if charge is None or charge.method == "internal":
             return None
         if charge.method == "credits":
             ok = self.ledger.settle_credits(key_hash=charge.key_hash, client=charge.client or "",
                                             tool=charge.tool, credits=charge.price.credits, usdc=charge.price.usdc)
             return None if ok else "insufficient_credits"
-        ok = self.ledger.settle_x402(tool=charge.tool, tx_ref=charge.tx_ref or "", usdc=charge.price.usdc)
+        if charge.payment is None:
+            return "payment_already_used"
+        try:
+            outcome, receipt = await self.facilitator.settle(self._client(), charge.payment)
+        except FacilitatorUnavailable:
+            return "payment_verification_unavailable"
+        charge.receipt = receipt or None
+        if outcome == "rejected":
+            return "payment_settlement_failed"
+        try:
+            ok = self.ledger.settle_x402(tool=charge.tool, fingerprint=charge.payment.fingerprint,
+                                         tx_ref=receipt.get("transaction"), usdc=charge.price.usdc)
+        except sqlite3.Error as exc:
+            # The caller already paid: deliver, and leave a trace to reconcile.
+            logger.error("x402 charge not recorded: %s", type(exc).__name__)
+            return None
         return None if ok else "payment_already_used"
+
+    async def failure(self, error: str, tool: str, resource: str | None = None) -> PaymentRequired:
+        """The exception for an error code returned by settle()."""
+        if error == "payment_verification_unavailable":
+            return PaymentRequired(error, retryable=True)
+        return PaymentRequired(error, await self.terms(tool, resource))
 
     def usage(self, since: str | None = None) -> list[ToolUsage]:
         return self.ledger.usage(since)
 
-    async def call(self, tool: str, handler, *args, api_key: str | None = None, payment_tx: str | None = None,
-                   **kwargs):
+    async def call(self, tool: str, handler, *args, api_key: str | None = None,
+                   payment: str | dict[str, Any] | None = None, **kwargs):
         """Authorizes, runs handler(*args, **kwargs) and charges only if it did not raise."""
-        charge = await self.authorize(tool, api_key=api_key, payment_tx=payment_tx)
+        charge = await self.authorize(tool, api_key=api_key, payment=payment)
         result = handler(*args, **kwargs)
         if hasattr(result, "__await__"):
             result = await result
-        failure = self.settle(charge)
-        if failure:
-            raise PaymentRequired(failure, self.terms(tool))
+        error = await self.settle(charge)
+        if error:
+            raise await self.failure(error, tool)
         return result

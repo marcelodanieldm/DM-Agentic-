@@ -6,7 +6,8 @@ import httpx
 import pytest
 
 from dm_paywall import Paywall, PaywallConfig, PayPerReadMiddleware
-from tests.test_paywall import BASE_RPC, TX, WALLET, Upstream, receipt
+from dm_paywall.x402 import decode
+from tests.test_paywall import FACILITATOR, TX, WALLET, Upstream, signed
 
 ARTICLE = b"<html><body>Full article</body></html>"
 
@@ -19,7 +20,7 @@ async def site(scope, receive, send) -> None:
 
 @pytest.fixture
 def paywall(tmp_path, upstream: Upstream) -> Paywall:
-    config = PaywallConfig(db_path=str(tmp_path / "read.db"), base_wallet=WALLET, base_rpc_url=BASE_RPC)
+    config = PaywallConfig(db_path=str(tmp_path / "read.db"), base_wallet=WALLET, facilitator_url=FACILITATOR)
     client = httpx.AsyncClient(transport=httpx.MockTransport(upstream.handler))
     return Paywall(config, {"read": ("0.01", 1), "premium": ("0.05", 5)}, http_client=client)
 
@@ -47,7 +48,8 @@ async def test_agent_without_payment_gets_402_terms(paywall: Paywall) -> None:
         assert response.status_code == 402
         body = response.json()
         assert body["error"] == "payment_required" and body["amount_usdc"] == "0.01"
-        assert body["resource"] == "/2026/story" and body["accepts"][0]["pay_to"] == WALLET
+        assert body["resource"]["url"] == "https://news.test/2026/story" and body["accepts"][0]["payTo"] == WALLET
+        assert decode(response.headers["payment-required"])["accepts"] == body["accepts"]
         assert (await http.get("/robots.txt", headers={"User-Agent": "ClaudeBot"})).status_code == 200
 
 
@@ -62,13 +64,27 @@ async def test_agent_with_credits_is_charged_only_on_success(paywall: Paywall) -
     assert paywall.ledger.find_key(key).credits == 2
 
 
-async def test_x402_proof_and_prefix_prices(paywall: Paywall, upstream: Upstream) -> None:
-    upstream.rpc = receipt(50_000)
+async def test_x402_payment_and_prefix_prices(paywall: Paywall, upstream: Upstream) -> None:
     async with client(paywall, prices_by_prefix={"/": "read", "/premium": "premium"}) as http:
-        response = await http.get("/premium/report", headers={"X-Payment-Tx": f"base:{TX}"})
-        assert response.status_code == 200
-        again = await http.get("/premium/report", headers={"X-Payment-Tx": f"base:{TX}"})
+        short = await http.get("/premium/report", headers=signed(10_000))
+        assert short.status_code == 402 and short.json()["error"] == "invalid_payment_proof"
+        response = await http.get("/premium/report", headers=signed(50_000))
+        assert response.status_code == 200 and decode(response.headers["payment-response"])["transaction"] == TX
+        again = await http.get("/premium/report", headers=signed(50_000))
         assert again.status_code == 402 and again.json()["error"] == "payment_already_used"
+        old = await http.get("/premium/report", headers={"X-Payment-Tx": f"base:{TX}"})
+        assert old.status_code == 402 and old.json()["error"] == "payment_method_retired"
+        assert (await http.get("/premium/report", headers={"X-API-Key": "no"})).status_code == 401
+
+
+async def test_failed_settlement_withholds_the_page(paywall: Paywall, upstream: Upstream) -> None:
+    upstream.settle = {"success": False, "errorReason": "insufficient_funds"}
+    async with client(paywall) as http:
+        failed = await http.get("/2026/story", headers=signed())
+        assert failed.status_code == 402 and ARTICLE not in failed.content
+        assert decode(failed.headers["payment-response"])["errorReason"] == "insufficient_funds"
+        upstream.settle = httpx.ConnectError("down")
+        assert (await http.get("/2026/story", headers=signed())).status_code == 503
 
 
 def test_unknown_price_name_is_rejected(paywall: Paywall) -> None:

@@ -5,3 +5,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 .coverage
+
+scripts/pago_prueba/billetera-prueba.json
+scripts/pago_prueba/entorno/
