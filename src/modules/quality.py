@@ -40,7 +40,7 @@ router = APIRouter(tags=["Services"])
         "Reads a week of conversations (your own format or a Chatwoot export) and the business's knowledge base. "
         "Returns resolved, handed-off and sales counts, answers with invented data (a sample audited with Gemini), "
         "questions the agent could not answer, a 0-100 score, alerts against the previous week and a report text "
-        "ready for WhatsApp or email. Nothing is stored. Costs 0.25 USDC via x402 (`X-Payment-Tx`) or 5 credits "
+        "ready for WhatsApp or email. Nothing is stored. Costs 0.25 USDC via x402 (`PAYMENT-SIGNATURE`) or 5 credits "
         "(`X-API-Key`). You are charged only when the response is 200."
     ),
     responses={

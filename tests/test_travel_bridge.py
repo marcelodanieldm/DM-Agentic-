@@ -96,16 +96,16 @@ async def test_tb04_search_fields_do_not_filter_results(client: httpx.AsyncClien
 async def test_tb05_payment_headers_are_ignored(
     client: httpx.AsyncClient, upstream: respx.MockRouter, api_key: str, db_path: str
 ) -> None:
-    base_rpc = upstream.post(helpers.BASE_RPC).mock(return_value=httpx.Response(200, json=helpers.base_receipt()))
+    facilitator = helpers.Facilitator(upstream)
     body = {"destination": "Patagonia"}
 
     with_key = await client.post(ROUTE, json=body, headers={"X-API-Key": api_key})
     fake_key = await client.post(ROUTE, json=body, headers={"X-API-Key": "sk_inventada"})
-    with_proof = await client.post(ROUTE, json=body, headers={"X-Payment-Tx": f"base:{helpers.BASE_TX}"})
-    bad_proof = await client.post(ROUTE, json=body, headers={"X-Payment-Tx": "cualquier-cosa"})
+    with_proof = await client.post(ROUTE, json=body, headers=helpers.payment_headers(10_000))
+    bad_proof = await client.post(ROUTE, json=body, headers={"PAYMENT-SIGNATURE": "cualquier-cosa"})
 
     assert [r.status_code for r in (with_key, fake_key, with_proof, bad_proof)] == [200, 200, 200, 200]
-    assert not base_rpc.called
+    assert not facilitator.verify.called
     assert helpers.credits_of(db_path) == 10
     assert helpers.charges(db_path) == []
 

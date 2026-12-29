@@ -3,7 +3,7 @@
   "info": {
     "title": "DM Agentic Hub",
     "description": "Pay-per-call data services for AI agents: x402 micropayments in USDC (Base and Solana) or prepaid credits with X-API-Key.",
-    "version": "1.18.0"
+    "version": "1.19.0"
   },
   "paths": {
     "/health": {
@@ -388,7 +388,7 @@
           "Services"
         ],
         "summary": "Pre-trade token risk scanner (Base and Solana)",
-        "description": "Queries GoPlus Security and returns a deterministic SAFE, CAUTION or REJECT verdict. Costs 0.10 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Queries GoPlus Security and returns a deterministic SAFE, CAUTION or REJECT verdict. Costs 0.10 USDC via x402 (`PAYMENT-SIGNATURE`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "pre_trade_v1_pre_trade_post",
         "parameters": [
           {
@@ -410,7 +410,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -422,10 +422,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -518,7 +518,7 @@
           "Services"
         ],
         "summary": "Hallucination and guardrail auditor",
-        "description": "Checks whether an agent's answer is supported by its source context and free of sensitive data. Costs 0.03 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Checks whether an agent's answer is supported by its source context and free of sensitive data. Costs 0.03 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "audit_llm_v1_audit_llm_post",
         "parameters": [
           {
@@ -540,7 +540,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -552,10 +552,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -638,7 +638,7 @@
           "Services"
         ],
         "summary": "FX oracle for Argentina, Brazil and Mexico",
-        "description": "Returns the official rate, the crypto rate, the percentage spread and an arbitrage signal. Data is cached for 60 seconds. Costs 0.05 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Returns the official rate, the crypto rate, the percentage spread and an arbitrage signal. Data is cached for 60 seconds. Costs 0.05 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "oracle_latam_v1_oracle_latam_get",
         "parameters": [
           {
@@ -677,7 +677,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -689,10 +689,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "responses": {
@@ -765,7 +765,7 @@
           "Services"
         ],
         "summary": "Adapt a travel experience for the Chinese market",
-        "description": "Generates a Xiaohongshu title and listing in Simplified Chinese and a suggested retail price in yuan. Costs 0.20 USDC via x402 (`X-Payment-Tx`) or 4 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Generates a Xiaohongshu title and listing in Simplified Chinese and a suggested retail price in yuan. Costs 0.20 USDC via x402 (`PAYMENT-SIGNATURE`) or 4 credits (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "china_adapt_v1_tourism_china_adapt_post",
         "parameters": [
           {
@@ -787,7 +787,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -799,10 +799,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -885,7 +885,7 @@
           "Services"
         ],
         "summary": "Trust score for an ERC-8004 agent (Ethereum and Base)",
-        "description": "Checks an agent's on-chain identity, registration file, back-link, domain verification, endpoint liveness and on-chain feedback, and returns a 0-100 score with a verdict. Costs 0.05 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Checks an agent's on-chain identity, registration file, back-link, domain verification, endpoint liveness and on-chain feedback, and returns a 0-100 score with a verdict. Costs 0.05 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "agent_trust_v1_agent_trust_post",
         "parameters": [
           {
@@ -907,7 +907,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -919,10 +919,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -1015,7 +1015,7 @@
           "Services"
         ],
         "summary": "Know Your Agent: should you let this AI agent buy?",
-        "description": "Before an AI agent pays or checks out, answers ALLOW, REVIEW or BLOCK from its ERC-8004 identity, trust score and on-chain reputation, the amount and your own policy, with the reasons. An agent that is not registered is a normal 200 answer with BLOCK. Costs 0.08 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Before an AI agent pays or checks out, answers ALLOW, REVIEW or BLOCK from its ERC-8004 identity, trust score and on-chain reputation, the amount and your own policy, with the reasons. An agent that is not registered is a normal 200 answer with BLOCK. Costs 0.08 USDC via x402 (`PAYMENT-SIGNATURE`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "kya_v1_kya_post",
         "parameters": [
           {
@@ -1037,7 +1037,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -1049,10 +1049,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -1135,7 +1135,7 @@
           "Services"
         ],
         "summary": "Validate a tax id from LatAm, China or India (CUIT/CUIL, CPF, CNPJ, RFC, NIT, USCC, GSTIN, PAN)",
-        "description": "Checks the format and check digit of an Argentine CUIT/CUIL, a Brazilian CPF or CNPJ (including the alphanumeric CNPJ), a Mexican RFC, a Colombian NIT, a Chinese Unified Social Credit Code, or an Indian GSTIN (check digit) or PAN (format only). It does not query the tax authority. Costs 0.02 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). An invalid id is a 200 answer and is charged; a malformed request is 422 and is not.",
+        "description": "Checks the format and check digit of an Argentine CUIT/CUIL, a Brazilian CPF or CNPJ (including the alphanumeric CNPJ), a Mexican RFC, a Colombian NIT, a Chinese Unified Social Credit Code, or an Indian GSTIN (check digit) or PAN (format only). It does not query the tax authority. Costs 0.02 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). An invalid id is a 200 answer and is charged; a malformed request is 422 and is not.",
         "operationId": "latam_tax_id_v1_latam_tax_id_post",
         "parameters": [
           {
@@ -1157,7 +1157,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -1169,10 +1169,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -1245,7 +1245,7 @@
           "Services"
         ],
         "summary": "Business day check for Argentina, Brazil, Mexico, Colombia, China and India",
-        "description": "Says whether a date is a business day (national holidays and weekends) and returns the next business day. For China, weekend make-up working days count as business days. Regional holidays are not included. Costs 0.01 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Says whether a date is a business day (national holidays and weekends) and returns the next business day. For China, weekend make-up working days count as business days. Regional holidays are not included. Costs 0.01 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "latam_business_day_v1_latam_business_day_get",
         "parameters": [
           {
@@ -1306,7 +1306,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -1318,10 +1318,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "responses": {
@@ -1384,7 +1384,7 @@
           "Services"
         ],
         "summary": "One-call counterparty check for LatAm, China and India: tax id, business day and FX",
-        "description": "Validates the counterparty's tax id, checks whether the operation date is a business day and adds the official and crypto dollar rates for Argentina, Brazil and Mexico (or the ECB reference rate for China and India), with a SHA-256 checksum of the result. Costs 0.08 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Validates the counterparty's tax id, checks whether the operation date is a business day and adds the official and crypto dollar rates for Argentina, Brazil and Mexico (or the ECB reference rate for China and India), with a SHA-256 checksum of the result. Costs 0.08 USDC via x402 (`PAYMENT-SIGNATURE`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "latam_counterparty_v1_latam_counterparty_post",
         "parameters": [
           {
@@ -1406,7 +1406,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -1418,10 +1418,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -1494,7 +1494,7 @@
           "Services"
         ],
         "summary": "Is this website ready for AI agents?",
-        "description": "Checks a public website the way an AI shopping or research agent sees it: robots.txt rules for AI agents, /llms.txt, schema.org JSON-LD, machine-readable prices (stores and travel) or /llms-full.txt (docs), an MCP manifest or OpenAPI description, a sitemap and the page basics. Returns a 0-100 score, a verdict and a fix for each failed check. Reads at most six public URLs on the site. Costs 0.10 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200; an unreachable page is 404 and is not charged.",
+        "description": "Checks a public website the way an AI shopping or research agent sees it: robots.txt rules for AI agents, /llms.txt, schema.org JSON-LD, machine-readable prices (stores and travel) or /llms-full.txt (docs), an MCP manifest or OpenAPI description, a sitemap and the page basics. Returns a 0-100 score, a verdict and a fix for each failed check. Reads at most six public URLs on the site. Costs 0.10 USDC via x402 (`PAYMENT-SIGNATURE`) or 2 credits (`X-API-Key`). You are charged only when the response is 200; an unreachable page is 404 and is not charged.",
         "operationId": "agent_ready_v1_agent_ready_post",
         "parameters": [
           {
@@ -1516,7 +1516,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -1528,10 +1528,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -1614,7 +1614,7 @@
           "Services"
         ],
         "summary": "Travel booking guard: may your agent pay this booking?",
-        "description": "Before a travel agent pays a hotel, flight, tour or transfer, answers APPROVE, ASK_HUMAN or BLOCK from your limits, budget, dates, refund terms and allowed sellers, with the reasons, a short approval message in English, Spanish or Portuguese and a SHA-256 decision id for your records. No external calls. Costs 0.03 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Before a travel agent pays a hotel, flight, tour or transfer, answers APPROVE, ASK_HUMAN or BLOCK from your limits, budget, dates, refund terms and allowed sellers, with the reasons, a short approval message in English, Spanish or Portuguese and a SHA-256 decision id for your records. No external calls. Costs 0.03 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "booking_guard_v1_travel_booking_guard_post",
         "parameters": [
           {
@@ -1636,7 +1636,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -1648,10 +1648,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -1724,7 +1724,7 @@
           "Services"
         ],
         "summary": "Make a store's catalog readable and buyable by AI agents",
-        "description": "Turns a product list or a CSV export (Tiendanube, WooCommerce or your own columns, in English, Spanish or Portuguese) into schema.org Product data, an llms.txt file and a JSON feed, and lists what each product is missing (description, image, URL). With `X-API-Key`, `store_slug` and `publish`, the Hub hosts the catalog under /stores/{slug}/ and agents can search it for free. Costs 0.10 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Turns a product list or a CSV export (Tiendanube, WooCommerce or your own columns, in English, Spanish or Portuguese) into schema.org Product data, an llms.txt file and a JSON feed, and lists what each product is missing (description, image, URL). With `X-API-Key`, `store_slug` and `publish`, the Hub hosts the catalog under /stores/{slug}/ and agents can search it for free. Costs 0.10 USDC via x402 (`PAYMENT-SIGNATURE`) or 2 credits (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "build_catalog_v1_commerce_catalog_post",
         "parameters": [
           {
@@ -1746,7 +1746,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -1758,10 +1758,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -1903,7 +1903,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -1915,10 +1915,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "responses": {
@@ -1971,7 +1971,7 @@
           "Services"
         ],
         "summary": "Commercial translation for agents, with an integrity check",
-        "description": "Translates up to 20 product, travel or support texts into English, Spanish, Portuguese or Chinese and checks each translation: numbers, prices, currency codes, URLs, emails and your glossary terms must stay exactly as in the original. Each item comes back with integrity_ok and the issues found. Costs 0.03 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Translates up to 20 product, travel or support texts into English, Spanish, Portuguese or Chinese and checks each translation: numbers, prices, currency codes, URLs, emails and your glossary terms must stay exactly as in the original. Each item comes back with integrity_ok and the issues found. Costs 0.03 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "localize_v1_localize_post",
         "parameters": [
           {
@@ -1993,7 +1993,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -2005,10 +2005,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -2091,7 +2091,7 @@
           "Services"
         ],
         "summary": "Weekly quality report for a customer service or sales agent",
-        "description": "Reads a week of conversations (your own format or a Chatwoot export) and the business's knowledge base. Returns resolved, handed-off and sales counts, answers with invented data (a sample audited with Gemini), questions the agent could not answer, a 0-100 score, alerts against the previous week and a report text ready for WhatsApp or email. Nothing is stored. Costs 0.25 USDC via x402 (`X-Payment-Tx`) or 5 credits (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Reads a week of conversations (your own format or a Chatwoot export) and the business's knowledge base. Returns resolved, handed-off and sales counts, answers with invented data (a sample audited with Gemini), questions the agent could not answer, a 0-100 score, alerts against the previous week and a report text ready for WhatsApp or email. Nothing is stored. Costs 0.25 USDC via x402 (`PAYMENT-SIGNATURE`) or 5 credits (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "quality_report_v1_quality_report_post",
         "parameters": [
           {
@@ -2113,7 +2113,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -2125,10 +2125,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -2211,7 +2211,7 @@
           "Services"
         ],
         "summary": "Spending limits: may your agent make this payment?",
-        "description": "Before an AI agent pays, answers APPROVE, ASK_HUMAN or BLOCK from your limits per payment, per day, per month, per category and per team, and your allowed or blocked sellers and categories, with the reasons and a short approval message in English, Spanish or Portuguese. With `X-API-Key` the Hub keeps each agent's totals and records approved payments; with x402 send `spent_today_usd` and `spent_month_usd`. Costs 0.01 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
+        "description": "Before an AI agent pays, answers APPROVE, ASK_HUMAN or BLOCK from your limits per payment, per day, per month, per category and per team, and your allowed or blocked sellers and categories, with the reasons and a short approval message in English, Spanish or Portuguese. With `X-API-Key` the Hub keeps each agent's totals and records approved payments; with x402 send `spent_today_usd` and `spent_month_usd`. Costs 0.01 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). You are charged only when the response is 200.",
         "operationId": "spend_check_v1_spend_check_post",
         "parameters": [
           {
@@ -2233,7 +2233,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -2245,10 +2245,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -2401,7 +2401,7 @@
           "Services"
         ],
         "summary": "Travel catalog with titles in Mandarin, English or Spanish",
-        "description": "Returns a fixed catalog of travel packages with titles in Mandarin, English or Spanish. Free to call: needs neither `X-Payment-Tx` nor `X-API-Key`.",
+        "description": "Returns a fixed catalog of travel packages with titles in Mandarin, English or Spanish. Free to call: needs neither `PAYMENT-SIGNATURE` nor `X-API-Key`.",
         "operationId": "travel_bridge_v1_travel_bridge_post",
         "parameters": [
           {
@@ -2423,7 +2423,7 @@
             "description": "Prepaid API key."
           },
           {
-            "name": "X-Payment-Tx",
+            "name": "PAYMENT-SIGNATURE",
             "in": "header",
             "required": false,
             "schema": {
@@ -2435,10 +2435,10 @@
                   "type": "null"
                 }
               ],
-              "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`.",
-              "title": "X-Payment-Tx"
+              "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+              "title": "Payment-Signature"
             },
-            "description": "x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."
+            "description": "x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`."
           }
         ],
         "requestBody": {
@@ -4896,44 +4896,6 @@
         ],
         "title": "OracleLatamResponse"
       },
-      "PaymentOption": {
-        "properties": {
-          "network": {
-            "type": "string",
-            "enum": [
-              "base",
-              "solana"
-            ],
-            "title": "Network"
-          },
-          "asset": {
-            "type": "string",
-            "const": "USDC",
-            "title": "Asset",
-            "default": "USDC"
-          },
-          "asset_address": {
-            "type": "string",
-            "title": "Asset Address"
-          },
-          "pay_to": {
-            "type": "string",
-            "title": "Pay To"
-          },
-          "amount_usdc": {
-            "type": "string",
-            "title": "Amount Usdc"
-          }
-        },
-        "type": "object",
-        "required": [
-          "network",
-          "asset_address",
-          "pay_to",
-          "amount_usdc"
-        ],
-        "title": "PaymentOption"
-      },
       "PaymentRequiredResponse": {
         "properties": {
           "error": {
@@ -4954,6 +4916,15 @@
             "title": "Protocol",
             "default": "x402"
           },
+          "x402Version": {
+            "type": "integer",
+            "const": 2,
+            "title": "X402Version",
+            "default": 2
+          },
+          "resource": {
+            "$ref": "#/components/schemas/ResourceInfo"
+          },
           "currency": {
             "type": "string",
             "const": "USDC",
@@ -4970,22 +4941,22 @@
           },
           "accepts": {
             "items": {
-              "$ref": "#/components/schemas/PaymentOption"
+              "$ref": "#/components/schemas/PaymentRequirements"
             },
             "type": "array",
             "title": "Accepts"
           },
           "payment_header": {
             "type": "string",
-            "const": "X-Payment-Tx",
+            "const": "PAYMENT-SIGNATURE",
             "title": "Payment Header",
-            "default": "X-Payment-Tx"
+            "default": "PAYMENT-SIGNATURE"
           },
           "payment_header_format": {
             "type": "string",
-            "const": "<network>:<tx_ref>",
+            "const": "base64(PaymentPayload)",
             "title": "Payment Header Format",
-            "default": "<network>:<tx_ref>"
+            "default": "base64(PaymentPayload)"
           },
           "api_key_header": {
             "type": "string",
@@ -5010,11 +4981,59 @@
           "error",
           "message",
           "request_id",
+          "resource",
           "amount_usdc",
           "credits_required",
           "accepts"
         ],
-        "title": "PaymentRequiredResponse"
+        "title": "PaymentRequiredResponse",
+        "description": "x402 v2 `PaymentRequired` plus the credits option. Same terms as the `PAYMENT-REQUIRED` header."
+      },
+      "PaymentRequirements": {
+        "properties": {
+          "scheme": {
+            "type": "string",
+            "const": "exact",
+            "title": "Scheme",
+            "default": "exact"
+          },
+          "network": {
+            "type": "string",
+            "title": "Network"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "asset": {
+            "type": "string",
+            "title": "Asset"
+          },
+          "payTo": {
+            "type": "string",
+            "title": "Payto"
+          },
+          "maxTimeoutSeconds": {
+            "type": "integer",
+            "title": "Maxtimeoutseconds"
+          },
+          "extra": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Extra"
+          }
+        },
+        "type": "object",
+        "required": [
+          "network",
+          "amount",
+          "asset",
+          "payTo",
+          "maxTimeoutSeconds",
+          "extra"
+        ],
+        "title": "PaymentRequirements",
+        "description": "One x402 v2 payment option (scheme `exact`)."
       },
       "PreTradeRequest": {
         "properties": {
@@ -5643,6 +5662,30 @@
           "average"
         ],
         "title": "ReputationSummary"
+      },
+      "ResourceInfo": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "mimeType": {
+            "type": "string",
+            "const": "application/json",
+            "title": "Mimetype",
+            "default": "application/json"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "description"
+        ],
+        "title": "ResourceInfo"
       },
       "RiskFlag": {
         "properties": {

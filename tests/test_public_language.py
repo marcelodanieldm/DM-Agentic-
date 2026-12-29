@@ -56,7 +56,7 @@ async def test_l01_payment_required_message_is_english(client: httpx.AsyncClient
     response = await client.get("/v1/oracle-latam")
 
     assert response.status_code == 402
-    assert response.json()["message"] == "Pay in USDC and retry with X-Payment-Tx, or use X-API-Key."
+    assert response.json()["message"] == "Pay in USDC with x402 (PAYMENT-SIGNATURE header), or use X-API-Key."
 
 
 async def test_l02_tool_and_server_descriptions_are_english(client: httpx.AsyncClient) -> None:
@@ -102,4 +102,4 @@ def test_l04_llms_txt_file_matches_route_contract() -> None:
 
 
 async def test_l06_health_reports_new_version(client: httpx.AsyncClient) -> None:
-    assert (await client.get("/health")).json() == {"status": "ok", "version": "1.18.0"}
+    assert (await client.get("/health")).json() == {"status": "ok", "version": "1.19.0"}

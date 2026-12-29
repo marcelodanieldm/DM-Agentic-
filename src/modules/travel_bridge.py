@@ -25,7 +25,7 @@ router = APIRouter(tags=["Services"])
     summary="Travel catalog with titles in Mandarin, English or Spanish",
     description=(
         "Returns a fixed catalog of travel packages with titles in Mandarin, English or Spanish. "
-        "Free to call: needs neither `X-Payment-Tx` nor `X-API-Key`."
+        "Free to call: needs neither `PAYMENT-SIGNATURE` nor `X-API-Key`."
     ),
     responses={429: {"model": ErrorResponse, "description": "Rate limit exceeded."}},
 )

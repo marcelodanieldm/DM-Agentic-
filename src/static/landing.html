@@ -383,11 +383,11 @@
 <span class="k">$</span> curl -X POST https://agentic.dmglobal.tech/v1/pre-trade -d '{"network":"base","token_address":"0x…"}'
 <span class="r">HTTP/1.1 402 Payment Required</span>
 {"error": "payment_required", "amount_usdc": "0.10", "credits_required": 2,
- "accepts": [{"network": "base", "pay_to": "0x747d…Fe2d"}, {"network": "solana", "pay_to": "BKMv…Uesb"}],
+ "accepts": [{"scheme": "exact", "network": "eip155:8453", "amount": "100000", "payTo": "0x747d…Fe2d", …}, …],
  "checkout_url": "{{CHECKOUT_SHOWN}}"}
 
 <span class="c"># {{t.term_2}}</span>
-<span class="k">$</span> curl … -H "X-Payment-Tx: base:0x9f3c…"
+<span class="k">$</span> curl … -H "PAYMENT-SIGNATURE: eyJ4NDAyVmVyc2lvbiI6Mi…"
 <span class="g">HTTP/1.1 200 OK</span>  {"verdict": "SAFE", "flags": [], …}</pre>
       <p class="rule"><i class="dot"></i>{{t.rule}}</p>
     </div>

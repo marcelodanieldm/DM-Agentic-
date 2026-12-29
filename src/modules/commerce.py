@@ -46,7 +46,7 @@ def _urls(base: str, slug: str) -> dict[str, str]:
         "Portuguese) into schema.org Product data, an llms.txt file and a JSON feed, and lists what each product "
         "is missing (description, image, URL). With `X-API-Key`, `store_slug` and `publish`, the Hub hosts the "
         "catalog under /stores/{slug}/ and agents can search it for free. "
-        "Costs 0.10 USDC via x402 (`X-Payment-Tx`) or 2 credits (`X-API-Key`). You are charged only when the "
+        "Costs 0.10 USDC via x402 (`PAYMENT-SIGNATURE`) or 2 credits (`X-API-Key`). You are charged only when the "
         "response is 200."
     ),
     responses={
@@ -116,7 +116,7 @@ async def search_catalog(
 
     row = request.app.state.catalog_store.get(query.store)
     if row is None:
-        raise GatewayError(404, "not_found")
+        raise GatewayError(404, "store_not_found")
     feed = json.loads(row["feed"])
     return CatalogSearchResponse(
         store=query.store, store_name=feed["store"], currency=feed["currency"], contact=feed.get("contact"),
@@ -133,7 +133,7 @@ def _row(request: Request, slug: str):
 
     row = request.app.state.catalog_store.get(slug) if len(slug) <= 40 else None
     if row is None:
-        raise GatewayError(404, "not_found")
+        raise GatewayError(404, "store_not_found")
     return row
 
 

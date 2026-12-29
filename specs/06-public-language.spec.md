@@ -43,16 +43,19 @@
 | `error` | `message` |
 |---|---|
 | `invalid_api_key` | `The API key does not exist or was revoked.` |
-| `payment_required` | `Pay in USDC and retry with X-Payment-Tx, or use X-API-Key.` |
+| `payment_required` | `Pay in USDC with x402 (PAYMENT-SIGNATURE header), or use X-API-Key.` |
 | `insufficient_credits` | `Not enough credits for this route.` |
-| `invalid_payment_proof` | `X-Payment-Tx must use the format <network>:<tx_ref> for an offered network.` |
-| `payment_already_used` | `This payment proof was already used.` |
-| `payment_not_confirmed` | `The transaction does not credit the required amount to the service wallet.` |
+| `invalid_payment_proof` | `PAYMENT-SIGNATURE must be a base64 x402 v2 payment for one of the offered options.` |
+| `payment_already_used` | `This payment authorization was already used. Sign a new one.` |
+| `payment_not_valid` | `The payment authorization is not valid: check its signature, balance and expiry. Not charged.` |
+| `payment_settlement_failed` | `The payment could not be settled on-chain. Nothing was charged; sign a new one.` |
+| `payment_method_retired` | `X-Payment-Tx is no longer accepted. Do not send a transfer: sign an x402 v2 payment and send it in PAYMENT-SIGNATURE, or use X-API-Key.` |
+| `store_not_found` | `No store is published with that slug.` |
 | `not_found` | `The external source has no data for the requested resource. Nothing was charged.` |
 | `rate_limit_exceeded` | `Too many requests. Try again later.` |
 | `pricing_not_configured` | `This route has no price configured.` |
 | `internal_error` | `Internal error. Nothing was charged.` |
-| `payment_verification_unavailable` | `The on-chain payment could not be verified. Nothing was charged; try again.` |
+| `payment_verification_unavailable` | `The payment could not be processed. Nothing was charged; try again.` |
 | `upstream_unavailable` | `The external source did not respond. Nothing was charged; try again.` |
 | `database_unavailable` | `The database is not responding. Try again later.` |
 | `webhook_not_configured` | `The payment webhook is not configured.` |

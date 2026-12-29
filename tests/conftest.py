@@ -19,7 +19,7 @@ def build_settings(db_path: str, **overrides: Any) -> Settings:
         "wallet_usdc_base": helpers.BASE_WALLET,
         "wallet_usdc_solana": helpers.SOLANA_WALLET,
         "base_rpc_url": helpers.BASE_RPC,
-        "solana_rpc_url": helpers.SOLANA_RPC,
+        "x402_facilitator_url": helpers.FACILITATOR,
         "base_usdc_contract": helpers.BASE_USDC,
         "solana_usdc_mint": helpers.SOLANA_USDC,
         "goplus_base_url": helpers.GOPLUS,
@@ -60,6 +60,7 @@ async def app_factory(db_path: str, tls_context: ssl.SSLContext) -> AsyncIterato
         settings = build_settings(db_path, **overrides)
         http_client = httpx.AsyncClient(timeout=httpx.Timeout(settings.external_timeout_seconds), verify=tls_context)
         application = create_app(settings, http_client=http_client)
+        application.state.fee_payers.set(helpers.FEE_PAYER)
         created.append(application)
         return application
 

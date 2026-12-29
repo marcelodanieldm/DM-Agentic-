@@ -11,7 +11,6 @@ import asyncio
 import hmac
 import logging
 import math
-import re
 import sqlite3
 import time
 import uuid
@@ -37,23 +36,27 @@ from src.schemas.gateway import (
     ErrorResponse,
     HealthResponse,
     LivenessResponse,
-    Network,
     PaymentContext,
-    PaymentOption,
     PaymentRequiredResponse,
+    PaymentRequirements,
+    ResourceInfo,
 )
 from src.services.polar_service import looks_like_license_key, validate_license_key
 from src.services.x402_service import (
+    FeePayerCache,
+    InvalidPaymentError,
     PaymentVerificationUnavailableError,
-    verify_base_payment,
-    verify_solana_payment,
+    SignedPayment,
+    encode_header,
+    parse_payment,
+    payment_requirements,
+    settle_payment,
+    verify_payment,
 )
 
 SERVICE_NAME = "DM Agentic Hub"
-SERVICE_VERSION = "1.18.0"
-USDC_UNITS = 10**6
+SERVICE_VERSION = "1.19.0"
 RATE_LIMIT_WINDOW_SECONDS = 60.0
-ONCHAIN_RPC_TIMEOUT_SECONDS = 4.0
 
 logger = logging.getLogger("dm_agentic.gateway")
 
@@ -96,16 +99,22 @@ PRICING: dict[str, RoutePrice] = {
 
 _MESSAGES: dict[str, str] = {
     "invalid_api_key": "The API key does not exist or was revoked.",
-    "payment_required": "Pay in USDC and retry with X-Payment-Tx, or use X-API-Key.",
+    "payment_required": "Pay in USDC with x402 (PAYMENT-SIGNATURE header), or use X-API-Key.",
     "insufficient_credits": "Not enough credits for this route.",
-    "invalid_payment_proof": "X-Payment-Tx must use the format <network>:<tx_ref> for an offered network.",
-    "payment_already_used": "This payment proof was already used.",
-    "payment_not_confirmed": "The transaction does not credit the required amount to the service wallet.",
+    "invalid_payment_proof": "PAYMENT-SIGNATURE must be a base64 x402 v2 payment for one of the offered options.",
+    "payment_already_used": "This payment authorization was already used. Sign a new one.",
+    "payment_not_valid": "The payment authorization is not valid: check its signature, balance and expiry. Not charged.",
+    "payment_settlement_failed": "The payment could not be settled on-chain. Nothing was charged; sign a new one.",
+    "payment_method_retired": (
+        "X-Payment-Tx is no longer accepted. Do not send a transfer: sign an x402 v2 payment and send it in "
+        "PAYMENT-SIGNATURE, or use X-API-Key."
+    ),
+    "store_not_found": "No store is published with that slug.",
     "not_found": "The external source has no data for the requested resource. Nothing was charged.",
     "rate_limit_exceeded": "Too many requests. Try again later.",
     "pricing_not_configured": "This route has no price configured.",
     "internal_error": "Internal error. Nothing was charged.",
-    "payment_verification_unavailable": "The on-chain payment could not be verified. Nothing was charged; try again.",
+    "payment_verification_unavailable": "The payment could not be processed. Nothing was charged; try again.",
     "upstream_unavailable": "The external source did not respond. Nothing was charged; try again.",
     "database_unavailable": "The database is not responding. Try again later.",
     "webhook_not_configured": "The payment webhook is not configured.",
@@ -118,15 +127,13 @@ _MESSAGES: dict[str, str] = {
     "no_conversations": "No conversation with messages was found. Not charged.",
 }
 
-_BASE_TX_HASH = re.compile(r"0x[0-9a-fA-F]{64}")
-_SOLANA_SIGNATURE = re.compile(r"[1-9A-HJ-NP-Za-km-z]{64,88}")
-
 
 @dataclass(frozen=True)
 class PaymentTerms:
     amount_usdc: Decimal
     credits_required: int
-    accepts: tuple[PaymentOption, ...]
+    accepts: tuple[PaymentRequirements, ...]
+    resource: ResourceInfo
     checkout_url: str | None = None
 
 
@@ -151,8 +158,9 @@ class Authorization:
     """Cobro autorizado y aún no liquidado."""
 
     context: PaymentContext
-    terms: PaymentTerms
+    terms: PaymentTerms | None = None  # solo en pagos x402: con créditos se calculan si hace falta un 402
     key_hash: str = ""
+    payment: SignedPayment | None = None
 
 
 class RateLimiter:
@@ -184,64 +192,17 @@ class RateLimiter:
             del self._hits[key]
 
 
-def _payment_terms(settings: Settings, price: RoutePrice) -> PaymentTerms:
-    accepts: list[PaymentOption] = []
-    if settings.wallet_usdc_base:
-        accepts.append(
-            PaymentOption(
-                network="base",
-                asset_address=settings.base_usdc_contract,
-                pay_to=settings.wallet_usdc_base,
-                amount_usdc=price.usdc,
-            )
-        )
-    if settings.wallet_usdc_solana:
-        accepts.append(
-            PaymentOption(
-                network="solana",
-                asset_address=settings.solana_usdc_mint,
-                pay_to=settings.wallet_usdc_solana,
-                amount_usdc=price.usdc,
-            )
-        )
+async def _payment_terms(request: Request, route: str, price: RoutePrice) -> PaymentTerms:
+    state = request.app.state
+    settings: Settings = state.settings
     return PaymentTerms(
         amount_usdc=price.usdc,
         credits_required=price.credits,
-        accepts=tuple(accepts),
+        accepts=await payment_requirements(state.http_client, settings, state.fee_payers, price.usdc),
+        resource=ResourceInfo(
+            url=f"{settings.public_base_url.rstrip('/')}{route}", description=f"{SERVICE_NAME}: {route}"
+        ),
         checkout_url=settings.checkout_url,
-    )
-
-
-def _parse_payment_proof(value: str, settings: Settings) -> tuple[Network, str] | None:
-    network, _, tx_ref = value.partition(":")
-    if network == "base" and settings.wallet_usdc_base and _BASE_TX_HASH.fullmatch(tx_ref):
-        return "base", tx_ref.lower()
-    if network == "solana" and settings.wallet_usdc_solana and _SOLANA_SIGNATURE.fullmatch(tx_ref):
-        return "solana", tx_ref
-    return None
-
-
-async def _is_payment_confirmed(request: Request, network: Network, tx_ref: str, amount_units: int) -> bool:
-    settings: Settings = request.app.state.settings
-    client: httpx.AsyncClient = request.app.state.http_client
-    if network == "base":
-        return await verify_base_payment(
-            client,
-            rpc_url=settings.base_rpc_url,
-            timeout=min(ONCHAIN_RPC_TIMEOUT_SECONDS, settings.external_timeout_seconds),
-            tx_hash=tx_ref,
-            wallet=settings.wallet_usdc_base,
-            usdc_contract=settings.base_usdc_contract,
-            amount_units=amount_units,
-        )
-    return await verify_solana_payment(
-        client,
-        rpc_url=settings.solana_rpc_url,
-        timeout=min(ONCHAIN_RPC_TIMEOUT_SECONDS, settings.external_timeout_seconds),
-        signature=tx_ref,
-        wallet=settings.wallet_usdc_solana,
-        usdc_mint=settings.solana_usdc_mint,
-        amount_units=amount_units,
     )
 
 
@@ -271,10 +232,14 @@ async def _activate_polar_key(request: Request, settings: Settings, ledger: Ledg
 async def verify_payment_or_credits(
     request: Request,
     x_api_key: Annotated[str | None, Header(alias="X-API-Key", description="Prepaid API key.")] = None,
-    x_payment_tx: Annotated[
+    payment_signature: Annotated[
         str | None,
-        Header(alias="X-Payment-Tx", description="x402 payment proof: `base:<tx_hash>` or `solana:<signature>`."),
+        Header(
+            alias="PAYMENT-SIGNATURE",
+            description="x402 v2 payment: base64-encoded `PaymentPayload` for one of the options in `accepts`.",
+        ),
     ] = None,
+    x_payment_tx: Annotated[str | None, Header(alias="X-Payment-Tx", include_in_schema=False)] = None,
 ) -> PaymentContext:
     """Dependencia de cobro dual. Autoriza; la liquidación ocurre tras una respuesta 2xx."""
     state = request.app.state
@@ -319,8 +284,6 @@ async def verify_payment_or_credits(
             client="acp",
         )
 
-    terms = _payment_terms(settings, price)
-
     if x_api_key and account is None:
         account = await _activate_polar_key(request, settings, ledger, x_api_key)
 
@@ -328,7 +291,9 @@ async def verify_payment_or_credits(
         if account is None:
             raise GatewayError(401, "invalid_api_key")
         if account.credits < price.credits:
-            raise GatewayError(402, "insufficient_credits", terms=terms)
+            raise GatewayError(
+                402, "insufficient_credits", terms=await _payment_terms(request, route_path, price)
+            )
         context = PaymentContext(
             request_id=request_id,
             method="api_key_credits",
@@ -337,34 +302,40 @@ async def verify_payment_or_credits(
             credits=price.credits,
             client=account.client,
         )
-        request.state.authorization = Authorization(context=context, terms=terms, key_hash=account.key_hash)
+        request.state.authorization = Authorization(context=context, key_hash=account.key_hash)
         return context
 
-    if x_payment_tx:
-        proof = _parse_payment_proof(x_payment_tx, settings)
-        if proof is None:
-            raise GatewayError(402, "invalid_payment_proof", terms=terms)
-        network, tx_ref = proof
-        if ledger.is_tx_used(tx_ref):
+    terms = await _payment_terms(request, route_path, price)
+
+    if payment_signature:
+        try:
+            payment = parse_payment(payment_signature, terms.accepts)
+        except InvalidPaymentError as exc:
+            logger.info("request_id=%s pago x402 mal formado: %s", request_id, exc)
+            raise GatewayError(402, "invalid_payment_proof", terms=terms) from exc
+        if ledger.is_payment_used(payment.fingerprint):
             raise GatewayError(402, "payment_already_used", terms=terms)
         try:
-            confirmed = await _is_payment_confirmed(request, network, tx_ref, int(price.usdc * USDC_UNITS))
+            valid = await verify_payment(state.http_client, settings, payment)
         except PaymentVerificationUnavailableError as exc:
             logger.warning("request_id=%s verificación x402 no disponible: %s", request_id, exc)
             raise GatewayError(503, "payment_verification_unavailable") from exc
-        if not confirmed:
-            raise GatewayError(402, "payment_not_confirmed", terms=terms)
+        if not valid:
+            raise GatewayError(402, "payment_not_valid", terms=terms)
         context = PaymentContext(
             request_id=request_id,
             method="x402_usdc",
             route=route_path,
             price_usdc=price.usdc,
             credits=price.credits,
-            network=network,
-            tx_ref=tx_ref,
+            network=payment.network,
+            tx_ref=payment.fingerprint,
         )
-        request.state.authorization = Authorization(context=context, terms=terms)
+        request.state.authorization = Authorization(context=context, terms=terms, payment=payment)
         return context
+
+    if x_payment_tx:
+        raise GatewayError(402, "payment_method_retired", terms=terms)
 
     raise GatewayError(402, "payment_required", terms=terms)
 
@@ -378,6 +349,7 @@ def _error_response(
     headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     body: ErrorResponse
+    headers = dict(headers or {})
     if terms is None:
         body = ErrorResponse(error=error, message=_MESSAGES[error], request_id=request_id)
     else:
@@ -387,10 +359,19 @@ def _error_response(
             request_id=request_id,
             amount_usdc=terms.amount_usdc,
             credits_required=terms.credits_required,
+            resource=terms.resource,
             accepts=list(terms.accepts),
             checkout_url=terms.checkout_url,
         )
-    return JSONResponse(status_code=status_code, content=body.model_dump(mode="json"), headers=headers)
+        headers["PAYMENT-REQUIRED"] = encode_header(
+            {
+                "x402Version": 2,
+                "error": error,
+                "resource": terms.resource.model_dump(by_alias=True),
+                "accepts": [option.model_dump(by_alias=True) for option in terms.accepts],
+            }
+        )
+    return JSONResponse(status_code=status_code, content=body.model_dump(mode="json", by_alias=True), headers=headers)
 
 
 async def _handle_gateway_error(request: Request, exc: GatewayError) -> JSONResponse:
@@ -428,8 +409,10 @@ async def _handle_validation_error(request: Request, exc: RequestValidationError
     return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(exc.errors()))})
 
 
-def _settle(ledger: Ledger, authorization: Authorization) -> str | None:
-    """Ejecuta el cobro. Devuelve el código de error si no pudo liquidarse."""
+async def _settle(request: Request, authorization: Authorization) -> tuple[str | None, dict[str, str]]:
+    """Ejecuta el cobro. Devuelve el código de error, si no pudo liquidarse, y los headers del resultado."""
+    state = request.app.state
+    ledger: Ledger = state.ledger
     context = authorization.context
     if context.method == "api_key_credits":
         settled = ledger.settle_credits(
@@ -439,11 +422,31 @@ def _settle(ledger: Ledger, authorization: Authorization) -> str | None:
             credits=context.credits,
             price_usdc=context.price_usdc,
         )
-        return None if settled else "insufficient_credits"
-    if context.tx_ref is None:
-        return "payment_already_used"
-    settled = ledger.settle_x402(route=context.route, tx_ref=context.tx_ref, price_usdc=context.price_usdc)
-    return None if settled else "payment_already_used"
+        return (None if settled else "insufficient_credits"), {}
+
+    payment = authorization.payment
+    if payment is None:
+        return "payment_already_used", {}
+    try:
+        settlement = await settle_payment(state.http_client, state.settings, payment)
+    except PaymentVerificationUnavailableError as exc:
+        logger.warning("request_id=%s liquidación x402 no disponible: %s", context.request_id, exc)
+        return "payment_verification_unavailable", {}
+    headers = {"PAYMENT-RESPONSE": encode_header(settlement.response)} if settlement.response else {}
+    if settlement.outcome == "rejected":
+        return "payment_settlement_failed", headers
+    try:
+        recorded = ledger.settle_x402(
+            route=context.route,
+            fingerprint=payment.fingerprint,
+            tx_ref=settlement.tx_ref,
+            price_usdc=context.price_usdc,
+        )
+    except sqlite3.Error as exc:
+        # El cliente ya pagó: se entrega igual y queda el aviso para conciliar.
+        logger.error("request_id=%s cobro x402 sin registrar: %s", context.request_id, type(exc).__name__)
+        return None, headers
+    return (None if recorded else "payment_already_used"), headers
 
 
 def _record_activity(request: Request, status_code: int, settled: bool) -> None:
@@ -482,15 +485,20 @@ async def _gateway_middleware(request: Request, call_next: Callable[[Request], A
     authorization: Authorization | None = getattr(request.state, "authorization", None)
     settled = False
     if authorization is not None and 200 <= response.status_code < 300:
-        failure = _settle(request.app.state.ledger, authorization)
+        failure, payment_headers = await _settle(request, authorization)
         if failure is None:
             settled = True
+            response.headers.update(payment_headers)
+        elif failure == "payment_verification_unavailable":
+            response = _error_response(request_id, 503, failure)
         elif failure == "insufficient_credits" and not request.app.state.ledger.is_api_key_active(
             authorization.key_hash or ""
         ):
             response = _error_response(request_id, 401, "invalid_api_key")
         else:
-            response = _error_response(request_id, 402, failure, terms=authorization.terms)
+            context = authorization.context
+            terms = authorization.terms or await _payment_terms(request, context.route, PRICING[context.route])
+            response = _error_response(request_id, 402, failure, terms=terms, headers=payment_headers)
 
     response.headers["X-Request-ID"] = request_id
     logger.info(
@@ -568,6 +576,31 @@ async def llms_txt(request: Request) -> PlainTextResponse:
     return PlainTextResponse(request.app.state.llms_txt)
 
 
+def _public_pages() -> list[str]:
+    from src import qa_page, service_pages
+
+    skipped = {"/qa/sample", "/qa/es/sample"}
+    pages = [route.path for module in (qa_page, service_pages) for route in module.router.routes]
+    return ["/", "/es", "/pt", *(path for path in pages if path not in skipped and "{" not in path)]
+
+
+@system_router.get("/robots.txt", include_in_schema=False)
+async def robots_txt(request: Request) -> PlainTextResponse:
+    base = request.app.state.settings.public_base_url.rstrip("/")
+    return PlainTextResponse(f"User-agent: *\nAllow: /\n\nSitemap: {base}/sitemap.xml\n")
+
+
+@system_router.get("/sitemap.xml", include_in_schema=False)
+async def sitemap_xml(request: Request) -> Response:
+    base = request.app.state.settings.public_base_url.rstrip("/")
+    urls = "".join(f"  <url><loc>{base}{path}</loc></url>\n" for path in [*_public_pages(), "/llms.txt"])
+    return Response(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n',
+        media_type="application/xml",
+    )
+
+
 def _configure_logging() -> None:
     package_logger = logging.getLogger("dm_agentic")
     if not package_logger.handlers:
@@ -617,6 +650,7 @@ def create_app(settings: Settings | None = None, *, http_client: httpx.AsyncClie
     app.state.ledger = ledger
     app.state.http_client = http_client
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
+    app.state.fee_payers = FeePayerCache()
     app.state.oracle_cache = QuoteCache()
     app.state.reference_fx_cache = QuoteCache(ttl_seconds=3600.0)
     app.state.dns_resolver = system_resolver

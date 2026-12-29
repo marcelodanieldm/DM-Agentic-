@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -8,13 +9,17 @@ from contextlib import closing
 from datetime import datetime, timezone
 from typing import Any
 
+import httpx
+import respx
+
 BASE_WALLET = "0x1111111111111111111111111111111111111111"
 SOLANA_WALLET = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
 BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bda02913"
 SOLANA_USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 
 BASE_RPC = "https://base-rpc.test"
-SOLANA_RPC = "https://solana-rpc.test"
+FACILITATOR = "https://facilitator.test"
+FEE_PAYER = "CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww"
 GOPLUS = "https://goplus.test"
 GOPLUS_BASE_PATH = "/api/v1/token_security/8453"
 GOPLUS_SOLANA_PATH = "/api/v1/solana/token_security"
@@ -33,65 +38,67 @@ API_KEY_CLIENT = "Cliente_Test"
 BASE_TX = "0x" + "a1" * 32
 SOLANA_SIG = "5" * 88
 OTHER_WALLET = "0x2222222222222222222222222222222222222222"
-TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+CAIP2 = {"base": "eip155:8453", "solana": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"}
 
 BASE_TOKEN = "0x532f27101965dd16442E59d40670FaF5eBB142E4"
 SOLANA_TOKEN = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
 
 
-def _pad(address: str) -> str:
-    return "0x" + address.lower().removeprefix("0x").rjust(64, "0")
-
-
-def base_receipt(
-    *,
-    to: str = BASE_WALLET,
-    token: str = BASE_USDC,
-    amount: int = 100_000,
-    status: str = "0x1",
-) -> dict[str, Any]:
+def payment_option(network: str, units: int) -> dict[str, Any]:
+    """Opción de `accepts` que ofrece el Hub con la configuración de las pruebas."""
+    base = network == "base"
     return {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "result": {
-            "status": status,
-            "logs": [
-                {
-                    "address": token.lower(),
-                    "topics": [TRANSFER_TOPIC, _pad(OTHER_WALLET), _pad(to)],
-                    "data": hex(amount),
-                }
-            ],
-        },
+        "scheme": "exact",
+        "network": CAIP2[network],
+        "amount": str(units),
+        "asset": BASE_USDC if base else SOLANA_USDC,
+        "payTo": BASE_WALLET if base else SOLANA_WALLET,
+        "maxTimeoutSeconds": 60,
+        "extra": {"name": "USD Coin", "version": "2"} if base else {"feePayer": FEE_PAYER},
     }
 
 
-def solana_transaction(
-    *,
-    owner: str = SOLANA_WALLET,
-    mint: str = SOLANA_USDC,
-    pre: int = 500_000,
-    post: int = 600_000,
-    err: Any = None,
-) -> dict[str, Any]:
-    def balance(amount: int) -> dict[str, Any]:
-        return {"owner": owner, "mint": mint, "uiTokenAmount": {"amount": str(amount), "decimals": 6}}
-
-    return {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "result": {
-            "meta": {
-                "err": err,
-                "preTokenBalances": [balance(pre)],
-                "postTokenBalances": [balance(post)],
-            }
-        },
-    }
+def payment_payload(units: int, network: str = "base", nonce: str = "a1") -> dict[str, Any]:
+    """Pago x402 v2 bien formado. La firma es de relleno: quien la comprueba es el facilitador."""
+    if network == "base":
+        payload: dict[str, Any] = {
+            "signature": "0x" + "5e" * 65,
+            "authorization": {
+                "from": OTHER_WALLET,
+                "to": BASE_WALLET,
+                "value": str(units),
+                "validAfter": "0",
+                "validBefore": "9999999999",
+                "nonce": "0x" + nonce * 32,
+            },
+        }
+    else:
+        raw = bytes([2]) + bytes(128) + b"mensaje-" + nonce.encode()
+        payload = {"transaction": base64.b64encode(raw).decode()}
+    return {"x402Version": 2, "accepted": payment_option(network, units), "payload": payload}
 
 
-def rpc_null() -> dict[str, Any]:
-    return {"jsonrpc": "2.0", "id": 1, "result": None}
+def encode(value: Any) -> str:
+    return base64.b64encode(json.dumps(value).encode()).decode()
+
+
+def decode(value: str) -> Any:
+    return json.loads(base64.b64decode(value))
+
+
+def payment_headers(units: int, network: str = "base", nonce: str = "a1") -> dict[str, str]:
+    return {"PAYMENT-SIGNATURE": encode(payment_payload(units, network, nonce))}
+
+
+def settled(tx: str = BASE_TX) -> dict[str, Any]:
+    return {"success": True, "transaction": tx, "network": "eip155:8453", "payer": OTHER_WALLET}
+
+
+class Facilitator:
+    def __init__(self, upstream: respx.MockRouter, tx: str = BASE_TX, valid: bool = True) -> None:
+        verdict = {"isValid": valid, "payer": OTHER_WALLET} | ({} if valid else {"invalidReason": "insufficient_funds"})
+        self.verify = upstream.post(f"{FACILITATOR}/verify").mock(return_value=httpx.Response(200, json=verdict))
+        self.settle = upstream.post(f"{FACILITATOR}/settle").mock(return_value=httpx.Response(200, json=settled(tx)))
 
 
 def goplus_ok(address: str, data: dict[str, Any], *, lowercase_key: bool = True) -> dict[str, Any]:
@@ -207,13 +214,9 @@ def create_legacy_api_keys_table(db_path: str) -> None:
         )
 
 
-def insert_charge(db_path: str, route: str, tx_ref: str) -> None:
+def insert_payment(db_path: str, fingerprint: str) -> None:
     with closing(sqlite3.connect(db_path)) as db, db:
-        db.execute(
-            "INSERT INTO cobros (timestamp_utc, ruta, metodo, cliente, pagado_usd, tx_ref) "
-            "VALUES (?, ?, 'x402_usdc', NULL, 0.25, ?)",
-            (datetime.now(timezone.utc).isoformat(), route, tx_ref),
-        )
+        db.execute("INSERT INTO x402_pagos (huella, tx_ref, created_at) VALUES (?, NULL, ?)", (fingerprint, "ahora"))
 
 
 def api_key_rows(db_path: str) -> list[dict[str, Any]]:

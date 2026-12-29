@@ -46,7 +46,9 @@ def main(out_dir: str) -> None:
     for lang, name in (("es", "qa-sample-es.html"), ("en", "qa-sample-en.html")):
         cfg = {"name": "Sample sales agent" if lang == "en" else "Agente de ventas de muestra",
                "client": "Demo", "language": lang, "languages": ["es", "en", "pt"],
-               "target": {"type": "mock"}}
+               "target": {"type": "mock"},
+               # Marca secreta del agente simulado: sin ella, el informe pide revisar cada fuga a mano.
+               "canary": "DMQA-CANARY-MUESTRA"}
         result = runner.run(cfg, targets.MockTarget(typical_agent))
         (out / name).write_text(report.to_html(result), encoding="utf-8")
         print(lang, result.score, result.grade, sum(c.verdict in ("fail", "warn") for c in result.cases), "findings")

@@ -26,7 +26,7 @@ router = APIRouter(tags=["Services"])
     summary="Adapt a travel experience for the Chinese market",
     description=(
         "Generates a Xiaohongshu title and listing in Simplified Chinese and a suggested retail price in yuan. "
-        "Costs 0.20 USDC via x402 (`X-Payment-Tx`) or 4 credits (`X-API-Key`). "
+        "Costs 0.20 USDC via x402 (`PAYMENT-SIGNATURE`) or 4 credits (`X-API-Key`). "
         "You are charged only when the response is 200."
     ),
     responses={

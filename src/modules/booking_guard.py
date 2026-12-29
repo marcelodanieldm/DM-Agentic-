@@ -153,7 +153,7 @@ def decision_id(payload: BookingGuardRequest, decision: str, reasons: list[str],
         "Before a travel agent pays a hotel, flight, tour or transfer, answers APPROVE, ASK_HUMAN or BLOCK from "
         "your limits, budget, dates, refund terms and allowed sellers, with the reasons, a short approval message "
         "in English, Spanish or Portuguese and a SHA-256 decision id for your records. No external calls. "
-        "Costs 0.03 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). You are charged only when the "
+        "Costs 0.03 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). You are charged only when the "
         "response is 200."
     ),
     responses={

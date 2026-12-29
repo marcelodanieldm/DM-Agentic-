@@ -20,7 +20,7 @@ MCP = "/mcp"
 ORACLE_TOOL = "get_latam_fx_oracle"
 FREE_TOOL = "search_china_ready_travel"
 PAID_TOOL_ARGS = {"country": "AR"}
-ORACLE_PRICE_UNITS = 150_000
+ORACLE_PRICE_UNITS = 50_000
 OTHER_KEY = "sk_test_ffffffffffffffffffffffffffffffff"
 MAX_BODY = 262_144
 
@@ -51,8 +51,9 @@ def tool_result(response: httpx.Response) -> dict[str, Any]:
 
 
 def tool_text(result: dict[str, Any]) -> Any:
-    assert result["content"][0]["type"] == "text"
-    return json.loads(result["content"][0]["text"])
+    """El detalle de la ruta: el único bloque o, en un 402, el que sigue al PaymentRequired de x402."""
+    assert result["content"][-1]["type"] == "text"
+    return json.loads(result["content"][-1]["text"])
 
 
 # M-01
@@ -67,7 +68,7 @@ async def test_initialize_accepts_text_and_integer_ids(client: httpx.AsyncClient
         assert body["result"]["capabilities"] == {"tools": {"listChanged": False}}
         assert body["result"]["serverInfo"]["title"] == "DM Agentic Hub"
         assert "X-API-Key" in body["result"]["instructions"]
-        assert "X-Payment-Tx" in body["result"]["instructions"]
+        assert "PAYMENT-SIGNATURE" in body["result"]["instructions"]
 
 
 # M-02
@@ -137,11 +138,13 @@ async def test_paid_tool_without_payment_returns_402_wallets_and_no_external_cal
     assert result["isError"] is True
     payload = tool_text(result)
     assert payload["http_status"] == 402
-    accepts = {option["network"]: option for option in payload["response"]["accepts"]}
-    assert set(accepts) == {"base", "solana"}
-    assert accepts["base"]["pay_to"] == helpers.BASE_WALLET
-    assert accepts["solana"]["pay_to"] == helpers.SOLANA_WALLET
-    assert Decimal(str(accepts["base"]["amount_usdc"])) == Decimal("0.05")
+    assert payload["response"]["accepts"] == [
+        helpers.payment_option(network, ORACLE_PRICE_UNITS) for network in ("base", "solana")
+    ]
+    terms = result["structuredContent"]
+    assert json.loads(result["content"][0]["text"]) == terms
+    assert terms["x402Version"] == 2 and terms["accepts"] == payload["response"]["accepts"]
+    assert terms["resource"]["url"] == f"mcp://tool/{ORACLE_TOOL}"
     assert sources.calls == (0, 0)
 
 
@@ -205,10 +208,8 @@ async def test_valid_payment_proof_runs_once_then_is_rejected(
     upstream: respx.MockRouter,
 ) -> None:
     mock_sources(upstream)
-    upstream.post(helpers.BASE_RPC).mock(
-        return_value=httpx.Response(200, json=helpers.base_receipt(amount=ORACLE_PRICE_UNITS))
-    )
-    headers = {"X-Payment-Tx": f"base:{helpers.BASE_TX}"}
+    helpers.Facilitator(upstream)
+    headers = helpers.payment_headers(ORACLE_PRICE_UNITS)
     first = tool_result(await rpc(client, call(ORACLE_TOOL, PAID_TOOL_ARGS), headers=headers))
     assert first["isError"] is False
     assert len(helpers.charges(db_path)) == 1
@@ -217,6 +218,25 @@ async def test_valid_payment_proof_runs_once_then_is_rejected(
     assert second["isError"] is True
     assert tool_text(second)["http_status"] == 402
     assert tool_text(second)["response"]["error"] == "payment_already_used"
+
+
+# X-20
+async def test_payment_in_meta_runs_the_tool_and_returns_the_receipt(
+    client: httpx.AsyncClient,
+    db_path: str,
+    upstream: respx.MockRouter,
+) -> None:
+    mock_sources(upstream)
+    helpers.Facilitator(upstream)
+    message = call(ORACLE_TOOL, PAID_TOOL_ARGS)
+    message["params"]["_meta"] = {"x402/payment": helpers.payment_payload(ORACLE_PRICE_UNITS)}
+    result = tool_result(await rpc(client, message))
+    assert result["isError"] is False and "structuredContent" not in result
+    assert result["_meta"]["x402/payment-response"]["transaction"] == helpers.BASE_TX
+    assert [charge["tx_ref"] for charge in helpers.charges(db_path)] == [helpers.BASE_TX]
+
+    message["params"]["_meta"] = {"x402/payment": "texto"}
+    assert (await rpc(client, message)).json()["error"]["code"] == -32602
 
 
 # M-13
@@ -356,29 +376,27 @@ async def test_api_key_and_payment_proof_never_reach_logs(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     mock_sources(upstream)
-    upstream.post(helpers.BASE_RPC).mock(
-        return_value=httpx.Response(200, json=helpers.base_receipt(amount=ORACLE_PRICE_UNITS))
-    )
+    helpers.Facilitator(upstream)
     with caplog.at_level("DEBUG"):
         await rpc(client, call(ORACLE_TOOL, PAID_TOOL_ARGS), headers={"X-API-Key": api_key})
         await rpc(
             client,
             call(ORACLE_TOOL, PAID_TOOL_ARGS, rpc_id=2),
-            headers={"X-Payment-Tx": f"base:{helpers.BASE_TX}"},
+            headers=helpers.payment_headers(ORACLE_PRICE_UNITS),
         )
     assert api_key not in caplog.text
-    assert helpers.BASE_TX not in caplog.text
+    assert helpers.payment_headers(ORACLE_PRICE_UNITS)["PAYMENT-SIGNATURE"] not in caplog.text
 
 
 # M-21
 async def test_well_known_card_matches_pricing(client: httpx.AsyncClient) -> None:
     card = (await client.get("/.well-known/mcp.json")).json()
-    assert card["version"] == "1.18.0"
+    assert card["version"] == "1.19.0"
     assert card["transport"] == "streamable-http"
     assert card["protocol_version"] == PROTOCOL
     assert card["endpoint"].endswith("/mcp")
     assert card["authentication"]["api_key_header"] == "X-API-Key"
-    assert card["authentication"]["payment_header"] == "X-Payment-Tx"
+    assert card["authentication"]["payment_header"] == "PAYMENT-SIGNATURE"
     assert card["documentation"]["llms_txt"].endswith("/llms.txt")
     by_name = {tool["name"]: tool for tool in card["tools"]}
     assert by_name[ORACLE_TOOL]["price_usdc"] == str(PRICING["/v1/oracle-latam"].usdc)

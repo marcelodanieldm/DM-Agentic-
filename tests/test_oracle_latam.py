@@ -174,15 +174,14 @@ async def test_or04_x402_payment_charges_five_cents(
     client: httpx.AsyncClient, upstream: respx.MockRouter, db_path: str
 ) -> None:
     mock_sources(upstream)
-    rpc = upstream.post(helpers.SOLANA_RPC)
-    headers = {"X-Payment-Tx": f"solana:{helpers.SOLANA_SIG}"}
+    facilitator = helpers.Facilitator(upstream, tx=helpers.SOLANA_SIG)
+    network = "solana"
 
-    rpc.mock(return_value=httpx.Response(200, json=helpers.solana_transaction(pre=0, post=PRICE_UNITS - 1)))
-    short = await client.get(ROUTE, headers=headers)
-    rpc.mock(return_value=httpx.Response(200, json=helpers.solana_transaction(pre=0, post=PRICE_UNITS)))
-    paid = await client.get(ROUTE, headers=headers)
+    short = await client.get(ROUTE, headers=helpers.payment_headers(PRICE_UNITS - 1, network))
+    paid = await client.get(ROUTE, headers=helpers.payment_headers(PRICE_UNITS, network))
 
-    assert short.status_code == 402 and short.json()["error"] == "payment_not_confirmed"
+    assert short.status_code == 402 and short.json()["error"] == "invalid_payment_proof"
+    assert facilitator.settle.call_count == 1
     assert paid.status_code == 200
     assert helpers.charges(db_path) == [
         {"route": ROUTE, "method": "x402_usdc", "client": None, "amount_usd": 0.05, "tx_ref": helpers.SOLANA_SIG}
@@ -204,10 +203,7 @@ async def test_or05_missing_payment_returns_402_with_exact_amount(
     assert body["error"] == "payment_required"
     assert body["amount_usdc"] == "0.05"
     assert body["credits_required"] == 1
-    offers = {item["network"]: item for item in body["accepts"]}
-    assert offers["base"]["pay_to"] == helpers.BASE_WALLET
-    assert offers["solana"]["pay_to"] == helpers.SOLANA_WALLET
-    assert all(item["amount_usdc"] == "0.05" for item in body["accepts"])
+    assert body["accepts"] == [helpers.payment_option(network, PRICE_UNITS) for network in ("base", "solana")]
     assert sources.calls == (0, 0)
 
 
@@ -509,10 +505,8 @@ async def test_or14_x402_proof_survives_source_outage(
     client: httpx.AsyncClient, upstream: respx.MockRouter, db_path: str
 ) -> None:
     sources = mock_sources(upstream, "AR")
-    upstream.post(helpers.BASE_RPC).mock(
-        return_value=httpx.Response(200, json=helpers.base_receipt(amount=PRICE_UNITS))
-    )
-    headers = {"X-Payment-Tx": f"base:{helpers.BASE_TX}"}
+    helpers.Facilitator(upstream)
+    headers = helpers.payment_headers(PRICE_UNITS)
 
     sources.official.mock(side_effect=httpx.ReadTimeout("timeout"))
     failed = await client.get(ROUTE, headers=headers)

@@ -29,7 +29,7 @@ router = APIRouter(tags=["Services"])
     description=(
         "Checks an agent's on-chain identity, registration file, back-link, domain verification, endpoint "
         "liveness and on-chain feedback, and returns a 0-100 score with a verdict. "
-        "Costs 0.05 USDC via x402 (`X-Payment-Tx`) or 1 credit (`X-API-Key`). "
+        "Costs 0.05 USDC via x402 (`PAYMENT-SIGNATURE`) or 1 credit (`X-API-Key`). "
         "You are charged only when the response is 200."
     ),
     responses={

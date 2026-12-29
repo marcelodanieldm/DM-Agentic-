@@ -40,6 +40,13 @@ _SCHEMA = (
     WHERE tx_ref IS NOT NULL AND tx_ref != ''
     """,
     """
+    CREATE TABLE IF NOT EXISTS x402_pagos (
+        huella TEXT PRIMARY KEY,
+        tx_ref TEXT,
+        created_at TEXT NOT NULL
+    )
+    """,
+    """
     CREATE TABLE IF NOT EXISTS fiat_orders (
         order_id TEXT PRIMARY KEY,
         key_hash TEXT NOT NULL,
@@ -135,9 +142,9 @@ class Ledger:
             row = db.execute("SELECT 1 FROM api_keys WHERE key_hash = ? AND is_active = 1", (key_hash,)).fetchone()
         return row is not None
 
-    def is_tx_used(self, tx_ref: str) -> bool:
+    def is_payment_used(self, fingerprint: str) -> bool:
         with self._connection() as db:
-            row = db.execute("SELECT 1 FROM cobros WHERE tx_ref = ?", (tx_ref,)).fetchone()
+            row = db.execute("SELECT 1 FROM x402_pagos WHERE huella = ?", (fingerprint,)).fetchone()
         return row is not None
 
     def settle_credits(self, *, key_hash: str, client: str | None, route: str, credits: int, price_usdc: Decimal) -> bool:
@@ -154,11 +161,18 @@ class Ledger:
             db.execute(_INSERT_CHARGE, (now, route, "api_key_credits", client, float(price_usdc), None))
         return True
 
-    def settle_x402(self, *, route: str, tx_ref: str, price_usdc: Decimal) -> bool:
-        """Registra el comprobante. False si ya había sido utilizado."""
+    def settle_x402(self, *, route: str, fingerprint: str, tx_ref: str | None, price_usdc: Decimal) -> bool:
+        """Registra un pago x402 y su cobro. False si la autorización o la transacción ya se habían usado.
+
+        `tx_ref` es None cuando el facilitador no pudo confirmar la liquidación.
+        """
+        now = _now()
         try:
             with self._connection() as db:
-                db.execute(_INSERT_CHARGE, (_now(), route, "x402_usdc", None, float(price_usdc), tx_ref))
+                db.execute(
+                    "INSERT INTO x402_pagos (huella, tx_ref, created_at) VALUES (?, ?, ?)", (fingerprint, tx_ref, now)
+                )
+                db.execute(_INSERT_CHARGE, (now, route, "x402_usdc", None, float(price_usdc), tx_ref))
         except sqlite3.IntegrityError:
             return False
         return True
