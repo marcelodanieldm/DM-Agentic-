@@ -6,7 +6,7 @@ priced paths it looks at the caller:
 - A person or a regular search crawler passes through untouched.
 - An AI agent (known User-Agent, a Signature-Agent header, or payment headers) without credentials gets
   402 with the price and how to pay in USDC (x402) or with credits.
-- An AI agent with X-API-Key or X-Payment-Tx gets the page, and is charged only if the page answered 2xx.
+- An AI agent with X-API-Key or PAYMENT-SIGNATURE gets the page, and is charged only if the page answered 2xx.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from collections.abc import Iterable
 
 from dm_paywall.asgi import _credentials, _header, _run, _send_raw
 from dm_paywall.core import PaymentRequired, Paywall
+from dm_paywall.x402 import encode
 
 DEFAULT_AGENT_PATTERNS: tuple[str, ...] = (
     "GPTBot", "ChatGPT-User", "OAI-SearchBot", "ClaudeBot", "Claude-User", "Claude-SearchBot", "anthropic-ai",
@@ -55,7 +56,8 @@ class PayPerReadMiddleware:
         return None
 
     def is_agent(self, scope: dict) -> bool:
-        if _header(scope, b"x-api-key") or _header(scope, b"x-payment-tx") or _header(scope, b"signature-agent"):
+        names = (b"x-api-key", b"payment-signature", b"x-payment-tx", b"signature-agent")
+        if any(_header(scope, name) for name in names):
             return True
         user_agent = _header(scope, b"user-agent") or ""
         return bool(self.agents and self.agents.search(user_agent))
@@ -70,26 +72,34 @@ class PayPerReadMiddleware:
             await self.app(scope, receive, send)
             return
 
+        host = _header(scope, b"host") or "localhost"
+        resource = f"{scope.get('scheme', 'https')}://{host}{scope['path']}"
         try:
-            charge = await self.paywall.authorize(name, **_credentials(scope))
+            charge = await self.paywall.authorize(name, resource=resource, **_credentials(scope))
         except PaymentRequired as exc:
-            await self._payment_required(send, exc, scope["path"])
+            await self._payment_required(send, exc)
             return
 
         status, headers, body = await _run(self.app, scope, b"")
         if 200 <= status < 300:
-            failure = self.paywall.settle(charge)
-            if failure:
-                await self._payment_required(send, PaymentRequired(failure, self.paywall.terms(name)), scope["path"])
+            error = await self.paywall.settle(charge)
+            if error:
+                receipt = charge.receipt if charge else None
+                await self._payment_required(send, await self.paywall.failure(error, name, resource), receipt)
                 return
             headers = [*headers, (b"x-paywall-charged", f"{price.usdc:f} USDC".encode())]
+            if charge and charge.receipt:
+                headers.append((b"payment-response", encode(charge.receipt).encode()))
         await _send_raw(send, status, headers, body)
 
-    async def _payment_required(self, send, exc: PaymentRequired, path: str) -> None:
-        payload = {**exc.payload(), "resource": path,
-                   "how_to_pay": "Retry with X-API-Key (prepaid credits) or X-Payment-Tx: base:<tx_hash> or "
-                                 "solana:<signature> after paying amount_usdc in USDC to pay_to."}
-        body = json.dumps(payload, ensure_ascii=False).encode()
-        status = 503 if exc.retryable else 402
-        await _send_raw(send, status, [(b"content-type", b"application/json"),
-                                       (b"content-length", str(len(body)).encode())], body)
+    async def _payment_required(self, send, exc: PaymentRequired, receipt: dict | None = None) -> None:
+        body = json.dumps(exc.payload(), ensure_ascii=False).encode()
+        headers = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
+        if exc.terms is not None:
+            required = {"error": exc.error, **{key: exc.terms[key] for key in ("x402Version", "resource", "accepts")}}
+            required["resource"] = {**required["resource"], "mimeType": "text/html"}
+            headers.append((b"payment-required", encode(required).encode()))
+        if receipt:
+            headers.append((b"payment-response", encode(receipt).encode()))
+        status = 503 if exc.retryable else 402 if exc.terms is not None else 401
+        await _send_raw(send, status, headers, body)

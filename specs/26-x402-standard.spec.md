@@ -89,7 +89,6 @@ CREATE TABLE IF NOT EXISTS x402_pagos (huella TEXT PRIMARY KEY, tx_ref TEXT, cre
 
 - Solo v2 y EIP-3009; no se aceptan `X-PAYMENT` (v1), Permit2 ni pagos desde navegadores (CORS).
 - Sin alerta automática para los cobros sin confirmar: se buscan con `tx_ref IS NULL AND metodo = 'x402_usdc'`.
-- `mcp-paywall` conserva el método anterior y necesita su propio cambio.
 
 ## 8. Criterios de aceptación
 

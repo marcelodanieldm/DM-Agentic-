@@ -7,4 +7,4 @@ from dm_paywall.read import PayPerReadMiddleware
 
 __all__ = ["Charge", "Ledger", "PaymentRequired", "Paywall", "PaywallConfig", "PaywallMiddleware", "PayPerReadMiddleware", "Price",
            "ToolUsage"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

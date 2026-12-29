@@ -1,4 +1,4 @@
-"""SQLite ledger: prepaid keys, charges and used payment proofs."""
+"""SQLite ledger: prepaid keys, charges and used payment authorizations."""
 
 from __future__ import annotations
 
@@ -39,6 +39,13 @@ _SCHEMA = (
     """
     CREATE UNIQUE INDEX IF NOT EXISTS paywall_charges_tx_ref
     ON paywall_charges(tx_ref) WHERE tx_ref IS NOT NULL
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS paywall_payments (
+        fingerprint TEXT PRIMARY KEY,
+        tx_ref TEXT,
+        at TEXT NOT NULL
+    )
     """,
 )
 
@@ -133,9 +140,11 @@ class Ledger:
             return cursor.rowcount == 1
 
     # --------------------------------------------------------------- charges
-    def is_tx_used(self, tx_ref: str) -> bool:
+    def is_payment_used(self, fingerprint: str) -> bool:
         with self._db() as db:
-            return db.execute("SELECT 1 FROM paywall_charges WHERE tx_ref = ?", (tx_ref,)).fetchone() is not None
+            return db.execute(
+                "SELECT 1 FROM paywall_payments WHERE fingerprint = ?", (fingerprint,)
+            ).fetchone() is not None
 
     def settle_credits(self, *, key_hash: str, client: str, tool: str, credits: int, usdc: Decimal) -> bool:
         """Debits credits and records the charge atomically. False if the balance is short."""
@@ -154,13 +163,19 @@ class Ledger:
             )
         return True
 
-    def settle_x402(self, *, tool: str, tx_ref: str, usdc: Decimal) -> bool:
-        """Records the payment proof. False if it was already used."""
+    def settle_x402(self, *, tool: str, fingerprint: str, tx_ref: str | None, usdc: Decimal) -> bool:
+        """Records a payment and its charge. False if the authorization or the transaction was already used.
+
+        `tx_ref` is None when the settlement could not be confirmed: reconcile those by hand.
+        """
+        now = _now()
         try:
             with self._db() as db:
+                db.execute("INSERT INTO paywall_payments (fingerprint, tx_ref, at) VALUES (?, ?, ?)",
+                           (fingerprint, tx_ref, now))
                 db.execute(
                     "INSERT INTO paywall_charges (at, tool, method, client, usdc, credits, tx_ref) VALUES (?, ?, ?, NULL, ?, 0, ?)",
-                    (_now(), tool, "x402", str(usdc), tx_ref),
+                    (now, tool, "x402", str(usdc), tx_ref),
                 )
         except sqlite3.IntegrityError:
             return False
